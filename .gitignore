@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dist-share/
+/server/web/share/
+.DS_Store
+*.local
+
+# Go build output
+/server/server
+/server/hermes
+
+# Deploy secrets (on the server only)
+/deploy/hermes.env
+/deploy/secrets/
+
+/deploy/.env

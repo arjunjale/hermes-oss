@@ -1,0 +1,7 @@
+**/node_modules
+**/dist
+design/.vite
+server/server
+server/hermes
+.git
+**/.DS_Store

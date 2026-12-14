@@ -1,0 +1,82 @@
+# Hermes plus a local model on an NVIDIA GPU. From the repo root:
+#   docker compose -f deploy/docker-compose.yml up -d --build
+# Settings live in deploy/hermes.env and secrets in deploy/secrets/ (both gitignored;
+# see hermes.env.example). Put a tunnel or reverse proxy with sign-in (Cloudflare Access)
+# in front: the trip app is 127.0.0.1:8100 and the admin site 127.0.0.1:8101. Nothing
+# listens on the LAN, and the model is reachable only from the hermes container.
+#
+# GPU: needs the NVIDIA driver and the NVIDIA Container Toolkit on the host. The default
+# model (qwen2.5:7b-instruct, about 5 GB) fits an 8 GB card; pick another with
+# HERMES_LLM_MODEL in deploy/.env. With no GPU, delete the `deploy:` block and Ollama runs
+# on the CPU (slowly).
+name: hermes
+services:
+  hermes:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: hermes:latest
+    container_name: hermes
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file: hermes.env
+    environment:
+      TZ: ${TZ:-UTC}
+      HERMES_LLM_URL: http://ollama:11434/v1                     # llm.go: any OpenAI-compatible server
+      HERMES_LLM_MODEL: ${HERMES_LLM_MODEL:-qwen2.5:7b-instruct}
+      GOOGLE_MAPS_KEY_FILE: /run/hermes-secrets/maps-api-key      # optional: real walk/drive/transit times
+      CF_API_TOKEN_FILE: /run/hermes-secrets/cf-api-token         # optional: Access group sync
+      # GEMINI_API_KEY_FILE: /run/hermes-secrets/gemini-api-key   # optional cloud model, used only without HERMES_LLM_URL
+      # HERMES_VIEW_URL: http://page-host:8091                     # optional: public trip links (D31)
+      # HERMES_VIEW_TOKEN_FILE: /run/hermes-secrets/view-token
+    depends_on: [ollama]
+    ports:
+      - "127.0.0.1:8100:8100"   # trip app
+      - "127.0.0.1:8101:8101"   # admin site
+    volumes:
+      - /srv/hermes/data:/data/live   # SQLite database (fast disk)
+      - /srv/hermes/lake:/data/lake   # attachments + snapshots (back this up)
+      - ./secrets:/run/hermes-secrets:ro
+    tmpfs:
+      - /tmp:size=64m
+    mem_limit: 1g
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  # The model server. No published port: only the hermes container talks to it.
+  ollama:
+    image: ollama/ollama:latest
+    container_name: hermes-ollama
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m   # unload from VRAM after 30 idle minutes
+    volumes:
+      - ollama:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # One-shot: downloads the model on first start (and is a no-op after that).
+  ollama-pull:
+    image: ollama/ollama:latest
+    depends_on: [ollama]
+    restart: "no"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      MODEL: ${HERMES_LLM_MODEL:-qwen2.5:7b-instruct}
+    entrypoint: ["/bin/sh", "-c", "until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull \"$$MODEL\""]
+
+volumes:
+  ollama:

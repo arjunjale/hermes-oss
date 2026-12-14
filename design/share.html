@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="A trip itinerary, shared read-only from Hermes" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Hermes</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- server/share.go puts the trip here. -->
+    <script type="application/json" id="hermes-share">__HERMES_SHARE__</script>
+    <script type="module" src="/src/share.tsx"></script>
+  </body>
+</html>
