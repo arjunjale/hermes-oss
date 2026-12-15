@@ -1,0 +1,280 @@
+import SwiftUI
+import HermesCore
+import HermesSync
+
+/// The trip as a list: Unplanned ideas (ranked by votes), plans outside the trip's dates,
+/// then each day's plans in order with the connections that don't fit.
+struct ItineraryList: View {
+    let store: TripStore
+    @Bindable var ui: TripUI
+    /// On a phone a tapped plan opens as a sheet; beside the board it opens in the inspector.
+    let compact: Bool
+    /// Show just this day (the half-open layout's second page).
+    var onlyDay: String?
+
+    @Environment(\.timeFormat24) private var h24
+
+    private var days: [String] {
+        if let onlyDay { return [onlyDay] }
+        return Fmt.days(from: store.state.trip.startDate, to: store.state.trip.endDate)
+    }
+
+    private var ideas: [Item] {
+        store.state.items.values
+            .filter { $0.day == nil || $0.startMin == nil }
+            .sorted { ($0.votes.count, $1.orderKey) > ($1.votes.count, $0.orderKey) }
+    }
+
+    private var outside: [Item] {
+        let t = store.state.trip
+        return store.state.items.values
+            .filter { $0.isScheduled && ($0.day! < t.startDate || $0.day! > t.endDate) }
+            .sorted { ($0.day!, $0.startMin!) < ($1.day!, $1.startMin!) }
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            List(selection: Binding(get: { compact ? nil : ui.selected }, set: { ui.select($0) })) {
+                if onlyDay == nil {
+                    unplannedSection
+                    if !outside.isEmpty {
+                        Section {
+                            ForEach(outside) { item in
+                                row(item, showDate: true)
+                            }
+                        } header: {
+                            Label("Not in trip", systemImage: "calendar.badge.exclamationmark")
+                        } footer: {
+                            Text("These fall outside the trip's dates now. Drag one onto a day to bring it back.")
+                        }
+                    }
+                }
+                ForEach(days, id: \.self) { day in
+                    daySection(day).id(day)
+                }
+            }
+            .listStyle(.insetGrouped)
+            .onAppear { if onlyDay == nil, !ui.focusDay.isEmpty { proxy.scrollTo(ui.focusDay, anchor: .top) } }
+        }
+    }
+
+    // MARK: Unplanned
+
+    private var unplannedSection: some View {
+        Section(isExpanded: $ui.unplannedOpen) {
+            if ideas.isEmpty {
+                Text("Ideas without a day and time land here.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(ideas) { item in
+                IdeaRow(store: store, item: item)
+                    .tag(item.id)
+                    .contentShape(Rectangle())
+                    .onTapGesture { open(item) }
+                    .draggable("hermes-item:\(item.id)") {
+                        Label(item.title, systemImage: item.kind.symbol)
+                            .padding(8)
+                            .background(item.kind.color, in: RoundedRectangle(cornerRadius: 8))
+                            .foregroundStyle(.white)
+                    }
+                    .swipeActions(edge: .trailing) { deleteAction(item) }
+            }
+            if store.can.edit {
+                Button { ui.composer = ComposerSeed() } label: {
+                    Label("Add an idea", systemImage: "plus")
+                }
+            }
+        } header: {
+            HStack {
+                Text("Unplanned")
+                Text("\(ideas.count)").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: Days
+
+    private func daySection(_ day: String) -> some View {
+        let model = dayModel(store.state, day: day)
+        let items = model.placed.map(\.item)
+        let gaps = Dictionary(model.gaps.map { ($0.toId, $0) }, uniquingKeysWith: { a, _ in a })
+        let index = (Fmt.days(from: store.state.trip.startDate, to: store.state.trip.endDate).firstIndex(of: day) ?? 0) + 1
+        return Section {
+            if let hotel = hotelFor(store.state, night: day) {
+                Label(hotel.title, systemImage: "bed.double.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if items.isEmpty {
+                Text("Nothing planned")
+                    .font(.footnote)
+                    .foregroundStyle(.tertiary)
+                    .onTapGesture(count: 2) { if store.can.edit { ui.composer = ComposerSeed(day: day, startMin: 10 * 60, durationMin: 60) } }
+            }
+            ForEach(items) { item in
+                VStack(alignment: .leading, spacing: 6) {
+                    if let gap = gaps[item.id], gap.warn || gap.travel != nil {
+                        GapRow(gap: gap, h24: h24)
+                            .onTapGesture { ui.leg = LegTarget(from: gap.fromId, to: gap.toId) }
+                    }
+                    PlanRow(store: store, item: item, conflict: model.conflicts.contains(item.id))
+                        .contentShape(Rectangle())
+                        .onTapGesture { open(item) }
+                }
+                .tag(item.id)
+                .swipeActions(edge: .trailing) { deleteAction(item) }
+                .swipeActions(edge: .leading) {
+                    if store.can.edit && !item.locked {
+                        Button { store.dispatch(.unschedule(id: item.id)) } label: { Label("Unplan", systemImage: "tray.and.arrow.down") }
+                            .tint(.gray)
+                    }
+                }
+                .contextMenu { BlockMenu(store: store, ui: ui, item: item) }
+            }
+        } header: {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Fmt.day(day)).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                Text("Day \(index)")
+                Spacer()
+                Text(cityFor(store.state, day: day))
+            }
+            .textCase(nil)
+            .contentShape(Rectangle())
+            .onTapGesture { ui.focusDay = day }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ item: Item, showDate: Bool) -> some View {
+        PlanRow(store: store, item: item, conflict: false, showDate: showDate)
+            .tag(item.id)
+            .contentShape(Rectangle())
+            .onTapGesture { open(item) }
+            .draggable("hermes-item:\(item.id)")
+    }
+
+    @ViewBuilder
+    private func deleteAction(_ item: Item) -> some View {
+        if store.can.edit && !item.locked {
+            Button(role: .destructive) {
+                if ui.selected == item.id { ui.select(nil) }
+                store.dispatch(.delete(id: item.id))
+            } label: { Label("Delete", systemImage: "trash") }
+        }
+    }
+
+    private func open(_ item: Item) {
+        if let d = item.day { ui.focusDay = d }
+        ui.select(item.id, sheet: compact && onlyDay == nil)
+    }
+}
+
+struct PlanRow: View {
+    let store: TripStore
+    let item: Item
+    let conflict: Bool
+    var showDate = false
+
+    @Environment(\.timeFormat24) private var h24
+
+    var body: some View {
+        let booking = item.bookingId.flatMap { store.state.bookings[$0] }
+        let place = item.placeId.flatMap { store.state.places[$0] }
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .trailing, spacing: 1) {
+                if let s = item.startMin {
+                    Text(Fmt.time(s, twelveHour: !h24)).font(.footnote.monospacedDigit().weight(.medium))
+                    Text(Fmt.duration(item.durationMin)).font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: h24 ? 44 : 58, alignment: .trailing)
+            KindBadge(kind: item.kind, symbol: symbolFor(item, booking: booking), size: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Text(item.title).font(.subheadline.weight(.medium)).lineLimit(2)
+                    if item.locked { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(.secondary) }
+                    if conflict { Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.red) }
+                }
+                if showDate, let d = item.day {
+                    Text(Fmt.day(d)).font(.caption).foregroundStyle(.red)
+                }
+                if let place {
+                    Text([place.area, place.city].compactMap { $0 }.filter { !$0.isEmpty }.first ?? place.name)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                if let booking, !booking.travelers.isEmpty, booking.travelers.count < store.state.members.count {
+                    AvatarStack(members: booking.travelers.compactMap { store.state.member($0) }, size: 16)
+                }
+            }
+            Spacer(minLength: 0)
+            if !item.votes.isEmpty {
+                Label("\(item.votes.count)", systemImage: "hand.thumbsup.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct IdeaRow: View {
+    let store: TripStore
+    let item: Item
+
+    var body: some View {
+        let mine = item.votes.contains(store.memberId)
+        HStack(spacing: 10) {
+            KindBadge(kind: item.kind, size: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).font(.subheadline.weight(.medium)).lineLimit(2)
+                if let p = item.placeId.flatMap({ store.state.places[$0] }) {
+                    Text(p.city.isEmpty ? p.name : p.city).font(.caption).foregroundStyle(.secondary)
+                } else if let c = item.city, !c.isEmpty {
+                    Text(c).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Button {
+                guard !store.memberId.isEmpty else { store.show("Only people on this trip can vote."); return }
+                store.dispatch(.vote(id: item.id, memberId: store.memberId))
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: mine ? "hand.thumbsup.fill" : "hand.thumbsup")
+                    Text("\(item.votes.count)").monospacedDigit()
+                }
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(mine ? AnyShapeStyle(Color.primary.opacity(0.12)) : AnyShapeStyle(.fill.quaternary), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(!store.can.vote)
+            .accessibilityLabel(mine ? "Remove your vote" : "Vote for this")
+        }
+    }
+}
+
+struct GapRow: View {
+    let gap: Gap
+    let h24: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Rectangle().fill(gap.warn ? Color.red : Color.secondary.opacity(0.4)).frame(width: 2, height: 14)
+            if let t = gap.travel {
+                Image(systemName: t.mode.symbol)
+                Text("\(Fmt.duration(t.minutes)) \(t.mode.label)")
+                if t.source == .ai { Text("· AI").foregroundStyle(.tertiary) }
+            }
+            if gap.warn {
+                Text("· short \(Fmt.duration(gap.short)), leave by \(Fmt.time(gap.leaveBy, twelveHour: !h24))").foregroundStyle(.red)
+            }
+        }
+        .font(.caption2.weight(.medium))
+        .foregroundStyle(.secondary)
+        .padding(.leading, h24 ? 44 : 58)
+    }
+}
