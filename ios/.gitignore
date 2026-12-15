@@ -1,0 +1,6 @@
+# Swift packages and Xcode
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
