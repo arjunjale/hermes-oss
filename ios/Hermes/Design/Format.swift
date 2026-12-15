@@ -21,6 +21,12 @@ enum Fmt {
 
     static func dayString(_ date: Date) -> String { parser.string(from: date) }
 
+    /// A day picked in the phone's own calendar (a DatePicker showing local dates) as a trip date.
+    static func localDayString(_ date: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
     private static func formatter(_ template: String) -> DateFormatter {
         let f = DateFormatter()
         f.timeZone = utc

@@ -1,7 +1,7 @@
 import SwiftUI
 import HermesCore
 
-/// First run: where is your Hermes? (Or try the demo trip, which needs no server.)
+/// Connecting a Hermes server, for sharing trips live. Optional: trips live on the phone.
 struct ServerSetupView: View {
     @Environment(AppModel.self) private var model
     @State private var address = ""
@@ -19,7 +19,7 @@ struct ServerSetupView: View {
                         .background(Kind.sights.color, in: RoundedRectangle(cornerRadius: 16))
                     Text("Hermes")
                         .font(.largeTitle.bold())
-                    Text("Plan trips with friends on one board: ideas, the day-by-day plan and the bookings that anchor it.")
+                    Text("A Hermes server lets the people on a trip see it and every change live, on their phones or the web. Your trips on this phone don't need one.")
                         .foregroundStyle(.secondary)
                 }
 
@@ -57,17 +57,6 @@ struct ServerSetupView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || model.loading)
-
-                Divider()
-
-                Button {
-                    model.openDemo()
-                } label: {
-                    Label("Try the demo trip", systemImage: "sparkles")
-                }
-                Text("Sixteen days in Japan with four friends. Nothing leaves this phone.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
             .padding(24)
             .frame(maxWidth: 520)

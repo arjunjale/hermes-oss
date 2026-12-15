@@ -31,7 +31,7 @@ struct AccessSignInGate: View {
                 Text(error).font(.footnote).foregroundStyle(.red)
             }
             Spacer()
-            Button("Use a different server") { model.changeServer() }
+            Button("Use a different server") { model.forgetServer() }
                 .font(.footnote)
         }
         .padding(28)

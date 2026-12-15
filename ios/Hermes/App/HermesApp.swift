@@ -15,19 +15,15 @@ struct HermesApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage("theme") private var theme = "system"
+
+    /// Light or dark by choice; nil follows the device.
+    private var scheme: ColorScheme? { theme == "light" ? .light : theme == "dark" ? .dark : nil }
 
     var body: some View {
-        Group {
-            if let demo = model.demo {
-                TripScreen(store: demo, onClose: { model.closeDemo() })
-            } else {
-                switch model.phase {
-                case .setup: ServerSetupView()
-                case .signIn: AccessSignInGate()
-                case .ready: TripListView()
-                }
-            }
-        }
-        .animation(.default, value: model.phase)
+        // Trips live on this phone; a server is optional (Settings), so the list is home.
+        TripListView()
+            .onOpenURL { model.importFile($0) } // a trip file shared to Hermes
+            .preferredColorScheme(scheme)
     }
 }

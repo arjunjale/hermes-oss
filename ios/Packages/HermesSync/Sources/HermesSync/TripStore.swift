@@ -12,11 +12,18 @@ import HermesCore
 /// Offline: the trip is cached on disk after every change, and ops that couldn't be sent wait
 /// in a queue (also on disk) and go out when the connection is back. Op ids are made here,
 /// so resending is harmless.
+///
+/// A local trip has no server at all: it lives in LocalTrips on this phone and is saved
+/// after every change.
 @MainActor
 @Observable
 public final class TripStore {
     public enum Connection: Sendable, Equatable { case live, connecting, offline }
-    public enum Mode: Sendable, Equatable { case server, demo }
+    public enum Mode: Sendable, Equatable {
+        case server, demo
+        /// On this phone only (LocalTrips).
+        case local
+    }
 
     public private(set) var state: TripState
     public private(set) var me: TripMe
@@ -39,6 +46,7 @@ public final class TripStore {
 
     @ObservationIgnored private let api: APIClient?
     @ObservationIgnored private let cache: TripCache?
+    @ObservationIgnored private let local: LocalTrips?
     @ObservationIgnored private var seq: Int
     @ObservationIgnored private var past: [[Change]] = []
     @ObservationIgnored private var future: [[Change]] = []
@@ -49,6 +57,8 @@ public final class TripStore {
     @ObservationIgnored private var streamTask: Task<Void, Never>?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored private var retry = 0
+    /// A local trip that was deleted or moved to a server: never save it again.
+    @ObservationIgnored private var discarded = false
     @ObservationIgnored private var active = false
 
     private static let maxHistory = 200
@@ -59,6 +69,7 @@ public final class TripStore {
     public init(api: APIClient, slug: String, cache: TripCache? = nil, initial: TripSnapshot? = nil) {
         self.api = api
         self.cache = cache
+        self.local = nil
         self.mode = .server
         let cached = initial ?? cache?.load(slug: slug)
         self.slug = cached?.slug.isEmpty == false ? cached!.slug : slug
@@ -75,10 +86,25 @@ public final class TripStore {
     public init(demo state: TripState, me: TripMe) {
         self.api = nil
         self.cache = nil
+        self.local = nil
         self.mode = .demo
         self.slug = "demo"
         self.state = state
         self.me = me
+        self.site = [:]
+        self.seq = 0
+        self.conn = .live
+    }
+
+    /// A trip on this phone. Every change is saved to `storage`.
+    public init(local saved: LocalTrips.Saved, storage: LocalTrips) {
+        self.api = nil
+        self.cache = nil
+        self.local = storage
+        self.mode = .local
+        self.slug = saved.id
+        self.state = saved.state
+        self.me = TripMe(email: "", memberId: saved.me, role: "admin", can: .local)
         self.site = [:]
         self.seq = 0
         self.conn = .live
@@ -97,6 +123,7 @@ public final class TripStore {
 
     /// Stop the live stream (the app went to the background). Queued edits stay queued.
     public func stop() {
+        saveNow()
         active = false
         streamTask?.cancel()
         streamTask = nil
@@ -379,6 +406,17 @@ public final class TripStore {
     @ObservationIgnored private var saveTask: Task<Void, Never>?
 
     private func saveCache() {
+        if let local, mode == .local {
+            saveTask?.cancel()
+            guard !discarded else { return }
+            let saved = LocalTrips.Saved(state: state, me: me.memberId)
+            saveTask = Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+                local.save(saved)
+            }
+            return
+        }
         guard let cache, mode == .server else { return }
         saveTask?.cancel()
         let snap = TripSnapshot(state: state, me: me, seq: seq, slug: slug, site: site)
@@ -387,6 +425,42 @@ public final class TripStore {
             guard !Task.isCancelled else { return }
             cache.save(snap)
         }
+    }
+
+    /// Saves a local trip now (before closing it or sharing it).
+    public func saveNow() {
+        guard let local, mode == .local else { return }
+        saveTask?.cancel()
+        guard !discarded else { return }
+        local.save(LocalTrips.Saved(state: state, me: me.memberId))
+    }
+
+    // MARK: - Local trips
+
+    /// The trip was deleted from this phone (or moved to a server): stop saving it.
+    public func discardLocal() {
+        discarded = true
+        saveTask?.cancel()
+    }
+
+    /// Who you are on a local trip: whose votes you cast and whose plans you add.
+    public func setMe(_ memberId: String) {
+        guard mode == .local else { return }
+        me.memberId = memberId
+        saveNow()
+    }
+
+    /// Keeps a file for a plan on this phone (local trips).
+    public func addLocalFile(_ data: Data, name: String, mime: String, width: Int? = nil, height: Int? = nil) throws -> Attachment {
+        guard let local else { throw APIError.offline("Files need a Hermes server.") }
+        return try local.addFile(trip: slug, data: data, name: name, mime: mime, by: me.memberId, width: width, height: height)
+    }
+
+    /// Where a local trip keeps an attachment's file, if it's here.
+    public func localFile(_ a: Attachment) -> URL? {
+        guard let local else { return nil }
+        let url = local.fileURL(trip: slug, attachment: a)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
     // MARK: - Server calls that aren't edits

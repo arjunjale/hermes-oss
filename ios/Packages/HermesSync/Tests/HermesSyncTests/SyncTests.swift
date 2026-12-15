@@ -95,7 +95,7 @@ struct LiveServerTests {
 
     @Test func editsReachOtherClients() async throws {
         let me = try await api.me()
-        let slug = try #require(me.trips.first?.slug)
+        let slug = try #require((me.trips.first { $0.plans > 20 } ?? me.trips.first)?.slug) // the demo trip
         let a = TripStore(api: api, slug: slug)
         let b = TripStore(api: api, slug: slug)
         await a.start()

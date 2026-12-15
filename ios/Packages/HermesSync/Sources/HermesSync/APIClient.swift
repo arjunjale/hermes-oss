@@ -175,9 +175,18 @@ public struct APIClient: Sendable {
 
     public struct CreatedTrip: Decodable, Sendable { public var slug: String }
 
-    public func createTrip(name: String, startDate: String, endDate: String, tz: String) async throws -> String {
-        struct Body: Encodable { var name, startDate, endDate, tz: String }
-        return try await post(CreatedTrip.self, "/api/trips", body: Body(name: name, startDate: startDate, endDate: endDate, tz: tz)).slug
+    /// Creates a trip with you on it as its admin (`myName` is your name there).
+    public func createTrip(name: String, startDate: String, endDate: String, tz: String, myName: String? = nil) async throws -> String {
+        struct Body: Encodable { var name, startDate, endDate, tz: String; var myName: String? }
+        return try await post(CreatedTrip.self, "/api/trips",
+                              body: Body(name: name, startDate: startDate, endDate: endDate, tz: tz, myName: myName)).slug
+    }
+
+    /// Gives an email access to a trip. `memberId` keeps an existing person's id (and so their
+    /// votes and bookings); the server creates them if they aren't on the trip yet.
+    public func invite(slug: String, email: String, name: String, role: String = "member", memberId: String? = nil) async throws {
+        struct Body: Encodable { var email, name, role: String; var memberId: String? }
+        _ = try await post(JSONObject.self, "/api/t/\(slug)/people", body: Body(email: email, name: name, role: role, memberId: memberId))
     }
 
     public func savePrefs(_ patch: JSONObject) async throws {

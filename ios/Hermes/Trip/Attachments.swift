@@ -5,8 +5,9 @@ import UniformTypeIdentifiers
 import HermesCore
 import HermesSync
 
-/// Files on a plan: tickets, confirmations, photos. Stored on the server by their sha256;
-/// opened with Quick Look. Viewers without download rights still see them inline.
+/// Files on a plan: tickets, confirmations, photos. Stored on the server by their sha256
+/// (or, for a trip on this phone, on the phone); opened with Quick Look. Viewers without
+/// download rights still see them inline.
 struct AttachmentsSection: View {
     let store: TripStore
     let item: Item
@@ -18,7 +19,7 @@ struct AttachmentsSection: View {
     @State private var error: String?
 
     private var atts: [Attachment] { item.attachments ?? [] }
-    private var canAdd: Bool { store.can.edit && store.mode == .server }
+    private var canAdd: Bool { store.can.edit && store.mode != .demo }
 
     var body: some View {
         Section {
@@ -83,6 +84,17 @@ struct AttachmentsSection: View {
     }
 
     private func upload(_ data: Data, name: String, mime: String) async {
+        if store.mode == .local {
+            do {
+                let size = mime.hasPrefix("image/") ? UIImage(data: data)?.size : nil
+                let a = try store.addLocalFile(data, name: name, mime: mime, width: size.map { Int($0.width) }, height: size.map { Int($0.height) })
+                store.dispatch(.attach(id: item.id, attachments: [a]))
+                error = nil
+            } catch {
+                self.error = error.localizedDescription
+            }
+            return
+        }
         guard let api = store.client else { return }
         uploading += 1
         defer { uploading -= 1 }
@@ -112,6 +124,7 @@ enum AttachmentFiles {
             .appending(path: "attachments/\(a.id)", directoryHint: .isDirectory)
         let safe = a.name.replacingOccurrences(of: "/", with: "-")
         let url = dir.appending(path: safe.isEmpty ? "file" : safe)
+        if let mine = store.localFile(a) { return mine }
         if FileManager.default.fileExists(atPath: url.path) { return url }
         guard let api = store.client else { throw APIError.offline("Files need a connection the first time.") }
         let data = try await api.file(slug: store.slug, sha: a.id)

@@ -43,6 +43,8 @@ struct ComposerView: View {
     @State private var fromTz = ""
     @State private var toTz = ""
     @State private var number = ""
+    /// Seat, gate, room, PIN…: private like the confirmation code. Filled in from a pasted confirmation.
+    @State private var details: [String: String] = [:]
 
     @State private var suggestions: [APIClient.Suggestion] = []
     @State private var picked: PlaceDetail?
@@ -191,6 +193,10 @@ struct ComposerView: View {
             }
             Text("Only they will see the confirmation code.").font(.caption).foregroundStyle(.secondary)
         }
+        ForEach(details.keys.sorted(), id: \.self) { key in
+            LabeledContent(key, value: details[key] ?? "")
+                .swipeActions { Button("Remove", role: .destructive) { details[key] = nil } }
+        }
         if !isJourney && !day.isEmpty {
             Toggle("Lock the time", isOn: $lockTime)
         }
@@ -275,6 +281,9 @@ struct ComposerView: View {
             if let type { bookingType = type }
             if let p = s("provider") { provider = p }
             if let c = s("confirmation") { confirmation = c }
+            if let ds = d["details"]?.object {
+                details = ds.compactMapValues { $0.string.flatMap { $0.isEmpty ? nil : $0 } }
+            }
             if let ts = d["travelers"]?.array?.compactMap(\.string), !ts.isEmpty { travelers = Set(ts) }
         }
         if isJourney {
@@ -429,6 +438,7 @@ struct ComposerView: View {
                 endTz: isJourney ? toTz : bTz,
                 city: city.isEmpty ? nil : city, placeId: placeId,
                 travelers: store.state.members.map(\.id).filter { travelers.contains($0) },
+                details: details.isEmpty ? nil : details,
                 segments: isJourney && !number.isEmpty
                     ? [Segment(number: number, from: fromName, to: toName, depDate: fromDate, depTime: Fmt.time(fromMin, twelveHour: false),
                                fromTz: fromTz, arrDate: toDate, arrTime: Fmt.time(toMin, twelveHour: false), toTz: toTz)]

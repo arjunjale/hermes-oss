@@ -24,6 +24,10 @@ public enum Action: Sendable {
     case addPlace(Place)
     case updateTrip(coalesce: String? = nil, change: @Sendable (inout Trip) -> Void)
     case updateMember(id: String, coalesce: String? = nil, change: @Sendable (inout Member) -> Void)
+    /// Adding and removing people: local trips only (on a server, people join by invitation).
+    case addMember(Member)
+    /// Also takes them off votes, bookings and their own notes.
+    case removeMember(id: String)
 
     var coalesceKey: String? {
         switch self {
@@ -115,6 +119,15 @@ public func applyAction(_ s: TripState, _ a: Action) -> TripState {
     case .updateMember(let id, _, let change):
         guard let i = s.members.firstIndex(where: { $0.id == id }) else { return s }
         change(&s.members[i])
+    case .addMember(let m):
+        guard !m.id.isEmpty, s.member(m.id) == nil else { return s }
+        s.members.append(m)
+    case .removeMember(let id):
+        guard s.member(id) != nil else { return s }
+        s.members.removeAll { $0.id == id }
+        for (k, it) in s.items where it.votes.contains(id) { s.items[k]?.votes = it.votes.filter { $0 != id } }
+        for (k, b) in s.bookings where b.travelers.contains(id) { s.bookings[k]?.travelers = b.travelers.filter { $0 != id } }
+        for (k, f) in s.facts where f.member == id { s.facts[k] = nil }
     case .vote(let id, let memberId):
         guard let it = s.items[id] else { return s }
         s.items[id]?.votes = it.votes.contains(memberId) ? it.votes.filter { $0 != memberId } : it.votes + [memberId]

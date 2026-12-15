@@ -99,6 +99,14 @@ public struct TripSummary: Codable, Hashable, Sendable, Identifiable {
     public var kinds: [String: Int]
 
     public var id: String { slug }
+
+    public init(slug: String, name: String, startDate: String, endDate: String, tz: String, archived: Bool = false,
+                role: String = "viewer", plans: Int = 0, unplanned: Int = 0, route: [String] = [], people: [Person] = [],
+                days: [String: [String: Int]] = [:], kinds: [String: Int] = [:]) {
+        self.slug = slug; self.name = name; self.startDate = startDate; self.endDate = endDate; self.tz = tz
+        self.archived = archived; self.role = role; self.plans = plans; self.unplanned = unplanned; self.route = route
+        self.people = people; self.days = days; self.kinds = kinds
+    }
 }
 
 extension TripSummary {

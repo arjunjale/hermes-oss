@@ -21,6 +21,13 @@ final class TripUI {
     var hourHeight: CGFloat = 56
     var unplannedOpen = true
     var askingAI = false
+    /// Sharing and the trip's own settings, from the trip menu.
+    var tripSheet: TripSheet?
+
+    enum TripSheet: String, Identifiable {
+        case sendCopy, shareLive, settings
+        var id: String { rawValue }
+    }
 
     func select(_ id: String?, sheet: Bool = false) {
         selected = id
@@ -48,6 +55,7 @@ struct TripScreen: View {
     var onClose: (() -> Void)?
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(AppModel.self) private var model
     @State private var ui = TripUI()
 
     var body: some View {
@@ -77,6 +85,18 @@ struct TripScreen: View {
         .sheet(item: $ui.leg) { target in
             LegEditor(store: store, target: target)
                 .presentationDetents([.medium])
+        }
+        .sheet(item: $ui.tripSheet) { s in
+            switch s {
+            case .sendCopy: ShareCopySheet(state: store.state)
+            case .settings: TripSettingsSheet(store: store)
+            case .shareLive:
+                PublishSheet(tripId: store.slug) { slug in
+                    // The phone copy is gone: close it, and the list opens the live trip.
+                    ui.tripSheet = nil
+                    model.openRequest = .server(slug)
+                }
+            }
         }
         .overlay(alignment: .bottom) { ToastView(store: store) }
         .task {
@@ -153,6 +173,11 @@ struct ConnectionDot: View {
         switch (store.mode, store.conn) {
         case (.demo, _):
             Text("Demo").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+        case (.local, _):
+            Image(systemName: "iphone")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("On this phone")
         case (_, .live):
             Circle().fill(.green).frame(width: 6, height: 6).accessibilityLabel("Live")
         case (_, .connecting):
@@ -199,8 +224,15 @@ struct TripMenu: View {
                     Label("Ask AI for travel times on \(Fmt.shortDate(ui.focusDay))", systemImage: "sparkles")
                 }
             }
+            Divider()
+            if store.mode == .local {
+                Button { ui.tripSheet = .settings } label: { Label("Trip and people", systemImage: "person.2") }
+            }
+            Button { ui.tripSheet = .sendCopy } label: { Label("Send a copy…", systemImage: "square.and.arrow.up") }
+            if store.mode == .local {
+                Button { ui.tripSheet = .shareLive } label: { Label("Share live…", systemImage: "person.2.wave.2") }
+            }
             if store.mode == .server {
-                Divider()
                 Button { Task { await store.reload() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
             }
         } label: {
