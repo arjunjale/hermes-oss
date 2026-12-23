@@ -30,6 +30,7 @@ struct PasteTripSheet: View {
                             add()
                         }
                     }
+                    .tint(.underWhite)
                     TextEditor(text: $text)
                         .font(.footnote.monospaced())
                         .autocorrectionDisabled()

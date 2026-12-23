@@ -58,7 +58,7 @@ private func scratch() -> LocalTrips {
         let storage = scratch()
         let store = TripStore(local: LocalTrips.Saved(state: trip(), me: "m1"), storage: storage)
         store.dispatch(.update(id: "i1") { $0.title = "Lunch" })
-        store.discardLocal()
+        store.discard()
         storage.delete("t1")
         store.stop() // the screen closing
         store.saveNow()
@@ -74,6 +74,28 @@ private func scratch() -> LocalTrips {
         let added = applyAction(s, .addMember(Member(id: "m4", name: "Dee", color: "#a43fd1")))
         #expect(added.members.last?.name == "Dee")
         #expect(applyAction(added, .addMember(Member(id: "m4", name: "Again", color: "#000000"))) == added)
+    }
+
+    @Test func hotelsComeAndGoOnTheirOwn() {
+        let stay = Booking(id: "b9", type: .hotel, title: "Inn", startDate: "2027-05-01", startTz: "UTC", endDate: "2027-05-03", endTz: "UTC", placeId: "p9")
+        let s = applyAction(trip(), .addStay(stay, place: Place(id: "p9", name: "Inn", city: "Rome")))
+        #expect(s.bookings["b9"]?.title == "Inn")
+        #expect(s.places["p9"]?.city == "Rome")
+        #expect(applyAction(s, .deleteBooking(id: "b9")).bookings["b9"] == nil)
+        #expect(diff(s, applyAction(s, .deleteBooking(id: "b9"))).map(\.kind) == [.booking])
+    }
+
+    @Test func deletingABookingKeepsItsPlanUnlocked() {
+        var s = trip()
+        let id = s.items.keys.sorted()[0]
+        s.items[id]?.bookingId = "b1"
+        s.items[id]?.locked = true
+        s.items[id]?.status = .booked
+        let after = applyAction(s, .deleteBooking(id: "b1"))
+        #expect(after.items[id]?.bookingId == nil)
+        #expect(after.items[id]?.locked == false)
+        #expect(after.items[id]?.status != .booked)
+        #expect(after.items.count == s.items.count)
     }
 
     @Test func filesKeepTheirShaAsId() throws {

@@ -126,7 +126,7 @@ struct ComposerView: View {
                 }
 
                 Section {
-                    Toggle("Booking details", isOn: $hasBooking.animation())
+                    Toggle("Booking details", isOn: $hasBooking.animation()).tint(.switchOn)
                     if hasBooking { bookingFields }
                 }
 
@@ -198,7 +198,7 @@ struct ComposerView: View {
                 .swipeActions { Button("Remove", role: .destructive) { details[key] = nil } }
         }
         if !isJourney && !day.isEmpty {
-            Toggle("Lock the time", isOn: $lockTime)
+            Toggle("Lock the time", isOn: $lockTime).tint(.switchOn)
         }
     }
 

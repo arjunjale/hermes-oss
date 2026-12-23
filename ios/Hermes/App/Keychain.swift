@@ -1,7 +1,8 @@
 import Foundation
 import Security
 
-/// The Cloudflare Access token, kept in the Keychain (this device only).
+/// Secrets kept in the Keychain (this device only): a server's Cloudflare Access token, by its
+/// host, and the keys of a trip's link to a computer, by "link:" and the trip.
 enum Keychain {
     private static let service = "app.hermes.trips.access"
 

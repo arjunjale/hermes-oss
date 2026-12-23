@@ -12,8 +12,10 @@ struct ServerSetupView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Image(systemName: "map.fill")
-                        .font(.system(size: 34, weight: .semibold))
+                    Image(.plane)
+                        .resizable()
+                        .scaledToFit()
+                        .padding(13)
                         .foregroundStyle(.white)
                         .frame(width: 64, height: 64)
                         .background(Kind.sights.color, in: RoundedRectangle(cornerRadius: 16))
@@ -49,13 +51,13 @@ struct ServerSetupView: View {
 
                 Button(action: connect) {
                     HStack {
-                        if model.loading { ProgressView().tint(.white) }
+                        if model.loading { ProgressView() }
                         Text("Continue").bold()
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
+                .prominentButton()
                 .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty || model.loading)
             }
             .padding(24)

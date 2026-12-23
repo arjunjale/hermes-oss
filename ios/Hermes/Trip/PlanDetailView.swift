@@ -210,16 +210,6 @@ struct PlanDetailView: View {
         }
     }
 
-    private func openInMaps(_ place: Place) {
-        var c = URLComponents(string: "https://maps.apple.com/")!
-        if let lat = place.lat, let lng = place.lng {
-            c.queryItems = [.init(name: "ll", value: "\(lat),\(lng)"), .init(name: "q", value: place.name)]
-        } else {
-            c.queryItems = [.init(name: "q", value: [place.name, place.address ?? place.city].joined(separator: ", "))]
-        }
-        if let url = c.url { UIApplication.shared.open(url) }
-    }
-
     // MARK: Votes
 
     private func votesSection(_ item: Item) -> some View {
@@ -313,6 +303,17 @@ struct PlanDetailView: View {
                         travelers: store.memberId.isEmpty ? [] : [store.memberId])
         store.dispatch(.addBooking(itemId: itemId, booking: b))
     }
+}
+
+@MainActor
+func openInMaps(_ place: Place) {
+    var c = URLComponents(string: "https://maps.apple.com/")!
+    if let lat = place.lat, let lng = place.lng {
+        c.queryItems = [.init(name: "ll", value: "\(lat),\(lng)"), .init(name: "q", value: place.name)]
+    } else {
+        c.queryItems = [.init(name: "q", value: [place.name, place.address ?? place.city].joined(separator: ", "))]
+    }
+    if let url = c.url { UIApplication.shared.open(url) }
 }
 
 /// Cost in the plan's currency (stored in minor units, except zero-decimal currencies).

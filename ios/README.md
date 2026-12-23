@@ -16,6 +16,8 @@ and no new server settings.
 | Open | Inner screen | The itinerary list beside a 1, 3 or 7-day calendar, with the open plan in an inspector. When a plan is open and there isn't room for all three, the list steps aside. |
 | Half open | Inner screen, folded | One page each side of the fold: the calendar for the day, and the open plan (or the day's list). The calendar follows the plan you open. |
 
+Open or half open, the arrows at the top of the calendar or the list make it full screen, and the same button brings the other one back. A plan opened from a full-screen view shows beside it until you close it.
+
 The posture comes from SwiftUI's `onHingeChange` and the window's size (`Hermes/Design/Posture.swift`).
 The same rules give an iPad, or any resized window, a sensible layout.
 
@@ -29,13 +31,17 @@ The same rules give an iPad, or any resized window, a sensible layout.
 
   The import is forgiving: it fixes what it can and lists what it changed.
 - **Open in Hermes**: a `.json` trip file from AirDrop, Messages, Mail or Files opens as a new trip.
-- **Send a copy** shares a trip as a file. It's a copy: later edits don't follow it. Confirmation codes stay out unless you include them.
+- **Export** sends a trip out of the app, as a copy that later edits don't follow:
+  - **Text** is the itinerary for a friend to read: a heading for each day, then what happens when. Copied text has bold headings where the other app shows them. Ideas, notes, costs and codes stay out (`HermesCore/Logic/TripText.swift`).
+  - **JSON** is the whole trip as a trip file, for someone with Hermes or for Claude. Confirmation codes stay out unless you include them.
 - **Share live** moves a trip to your Hermes server:
   - You become its admin.
   - You can invite the others by email.
   - Files on plans are uploaded.
 
-  People without an email are left off for now, since people join server trips by invitation.
+  People without an email are left off for now, since people join server trips by invitation. The phone's own trip
+  goes away only once the live one is saved on the phone in full; if anything didn't make it, both stay.
+- **Edit on a computer** opens the trip in a computer's browser over Wi-Fi (see below).
 - **Add the sample trip** adds the sixteen-day Japan trip to play with.
 
 Trips are saved in Application Support after every edit, with files attached to plans kept beside them (`HermesSync/LocalTrips.swift`).
@@ -43,15 +49,65 @@ Settings (the gear) hold your name, the theme, the clock and the optional server
 
 The trip file format is the server's import and export format (`hermes import trip.json` takes the same file).
 
+## Editing on a computer
+
+**Edit on a computer**, in a phone trip's menu, gives a link to open on a computer on the same Wi-Fi. The computer
+shows the web app's own editor, and edits go both ways as they happen. There's nothing to install, and it needs no
+server and no internet.
+
+- The phone is the server (`HermesSync/Link`). It serves the built web app and the part of the `/api` that the editor uses, for that one trip.
+- The link holds a private code. You can also type the address and the code. **Make a new link** shuts out every computer that used the old one.
+- Keep the app open: iOS stops it about half a minute after you leave it. While a computer is connected the screen stays on. Edits made on the computer meanwhile are sent when the app is back, as long as the tab stays open.
+- The connection isn't encrypted, so use it on Wi-Fi you trust. It never listens on mobile data.
+- Google place search, the AI features and public links need a real server, so they aren't there.
+
+The web app's files are in `Packages/HermesSync/Sources/HermesSync/Web`. After a change in `design/`, rebuild them (needs Node and pnpm):
+
+```bash
+Scripts/build-web.sh
+```
+
+## Server trips, saved on the phone
+
+Every trip you're on is saved on the phone in full, opened or not: plans, bookings, people, and files (which
+download on Wi-Fi). They're brought up to date whenever the app opens or you pull to refresh (`HermesSync/TripCache.swift`).
+
+- **The server can't be reached, or your sign-in ran out**: trips open and can be edited. Edits are queued and sent later.
+- **A trip is gone from the server, or you were taken off it**: your copy becomes a trip on the phone.
+- **Make a copy on this phone** (in a server trip's menu) makes a separate trip of your own, named "… copy".
+- **Signing out or forgetting the server** asks whether to keep copies or remove them.
+
+What you can't see on the server, such as other people's private booking codes, isn't in the copy either.
+
+### One trip, two copies
+
+The same trip can be on the phone and on the server: you kept a copy when you signed out, or added its file.
+The list shows it once (`HermesSync/Copies.swift`, `Trips/VersionsSheet.swift`).
+
+- **They match**: the phone's copy is put away, and its files stay with the server's trip.
+- **They don't**: the app lists what's different and asks which one is up to date.
+  - **The one on the server**: the phone's copy goes.
+  - **The one on this phone**: the server's trip is changed to match, for everyone on it, as one edit you can undo.
+    The phone's copy goes once the server has everything. If someone changes the trip while you're choosing, nothing
+    is sent and you're asked again.
+- **They're different trips** keeps both. The phone trip's long-press menu takes that back.
+
+Two trips count as copies when they share plans, or have the same name around the same dates. What one copy merely
+lacks isn't a difference and never takes anything off the server: exports leave out codes and files, and the server hides
+other people's codes. What you may not change on the server stays as it is there, and the app says so before you choose.
+
 ## What it does
 
 - **Trips list** shows trips that are on now, coming up and past, with the route and a day strip. Trips on this phone and trips on your server are listed together.
 - **Calendar**:
-  - Drag a plan with a long press, including from one day to another.
-  - Resize the open plan from its handle.
-  - Double-tap empty time to add a plan there.
-  - Pinch to zoom.
+  - Hold empty time to make a plan there, and drag to set how long it is. Or tap empty time to mark an hour, adjust it, then tap it.
+  - Hold a plan and drag to move it to another time or day. The calendar scrolls at the top and bottom, and turns to the next day when you rest at the side.
+  - Hold a plan and let go for its handles, which change its start and end, and to duplicate, unplan or delete it.
+  - Booked plans stay put until you unlock them.
+  - Swipe sideways for other days, pinch to zoom, and tap a date to see that day alone.
+  - Tap a hotel above the days to edit it, or **+ Hotel** on a night that has none.
   - Drag ideas from the Unplanned list onto the calendar.
+  - Moves, resizes and deletes offer Undo.
   - It shows travel time between plans, connections that are too tight, overlaps, and the hotel for each night.
 - **Plans**: edit the title, category, day, time, length, place (with a map and opening hours), booking, notes, link, cost, votes and files (photos and documents, opened with Quick Look).
 - **Bookings** keep their confirmation codes private. The server only sends a code to the people on that booking.
@@ -60,7 +116,7 @@ The trip file format is the server's import and export format (`hermes import tr
   - On a server, search for a real place; suggestions come from Google, through the server.
   - The site owner can also paste a confirmation and let the server's AI fill in the form.
 - **Live** (server trips): other people's edits arrive as they happen (server-sent events). Undo and redo cover your own edits.
-- **Offline**: trips on the phone need nothing. Server trips are cached; edits made offline are queued and sent when you're back.
+- **Offline**: trips on the phone need nothing. Server trips are saved on the phone too; edits made offline are queued and sent when you're back.
 
 For server trips, people and roles, trip settings, share links, the PDF and the admin pages stay in the web app.
 
@@ -83,16 +139,18 @@ ios/
     App/                     app state, Keychain
     SignIn/                  server address, Cloudflare Access sign-in
     Trips/                   trips list, new trip, settings
-    Sharing/                 paste or import a trip, send a copy, share live, trip and people
+    Sharing/                 paste or import a trip, send a copy, share live, edit on a computer, trip and people
     Resources/               the sample trip, and TripFileGuide.md (the instructions for Claude)
     Trip/                    the trip: layouts, calendar, list, today, plan, composer, travel, files
     Design/                  category colors and symbols, formatting, posture
   Packages/
     HermesCore/              model types and planning logic, ported from design/src (time, zones, hours,
                              money, settings, model, dayzones, journey, trips), with the web app's tests;
-                             the trip file reader and writer (TripFile)
+                             the trip file reader and writer (TripFile), the itinerary as text (TripText)
     HermesSync/              API client, event stream, TripStore (edit, undo, offline queue, live updates),
-                             trips on the phone (LocalTrips), moving a trip to a server (Publish)
+                             trips on the phone (LocalTrips), server trips saved on the phone (TripCache),
+                             moving a trip to a server (Publish), editing on a computer (Link, Web)
+  Scripts/build-web.sh       builds the web app into HermesSync, for editing on a computer
 ```
 
 The planning logic decides lanes, travel gaps, tight connections, time zones and where a flight lands on the calendar.
@@ -121,6 +179,9 @@ cd Packages/HermesSync && swift test
 `HermesSync` also has end-to-end tests:
 - Two clients share a trip, and an edit on one reaches the other.
 - A trip from the phone goes live, with its people, bookings, files and travel times.
+- A trip nobody opened is saved on the phone with its files, and edits made offline reach the server.
+- Two copies that went separate ways are settled with the phone's version, and Undo brings the server's back.
+- Edits made while a slow send is under way all arrive.
 
 They run when `HERMES_TEST_SERVER` points at a local dev server with the demo trip imported:
 
@@ -137,7 +198,19 @@ cd ../server && go build -o hermes . && HERMES_ENV=dev HERMES_DEV_EMAIL=dev@exam
 Then run `./hermes` with the same environment, and enter `http://localhost:8100` in the app.
 The app's `Hermes-Info.plist` allows plain HTTP only to local addresses.
 
+## Running on your iPhone
+
+Create `Signing.local.xcconfig` next to `Signing.xcconfig` (git ignores it) with your own team and
+bundle identifier:
+
+```
+DEVELOPMENT_TEAM = ABCDE12345
+PRODUCT_BUNDLE_IDENTIFIER = app.hermes.trips.ABCDE12345
+```
+
+Turn on Developer Mode on the iPhone, then choose it in Xcode and press Run. With a free Apple
+account the app stops opening after 7 days; press Run again to renew it. Your trips stay.
+
 ## Before shipping
 
-- Set the development team and a real bundle identifier. The project uses the placeholder `app.hermes.trips`.
-- Add an app icon to `Hermes/Assets.xcassets/AppIcon.appiconset`.
+- Set the development team and a real bundle identifier in `Signing.xcconfig`. It has the placeholder `app.hermes.trips`.

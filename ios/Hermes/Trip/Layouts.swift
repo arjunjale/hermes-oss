@@ -79,35 +79,38 @@ struct OpenTripView: View {
     let width: CGFloat
     var onClose: (() -> Void)?
 
-    private var sidebarWidth: CGFloat { min(340, max(280, width * 0.28)) }
+    private var sidebarWidth: CGFloat { min(360, max(300, width * 0.28)) }
     private static let inspectorWidth: CGFloat = 340
-    /// Narrower than this and a day column can't show a plan's title.
-    private static let minDayWidth: CGFloat = 150
 
     /// On the Duo's inner screen there isn't room for the list, the board and the inspector at
     /// once: an open plan takes the list's place. A wide iPad keeps all three.
     private var showSidebar: Bool {
-        ui.selected == nil || width - sidebarWidth - Self.inspectorWidth >= Self.minDayWidth * 3 + 60
+        switch ui.full {
+        case .calendar: false
+        case .list: true
+        case nil: ui.selected == nil || width - sidebarWidth - Self.inspectorWidth >= CalendarBoard.minDayWidth * 3 + 60
+        }
     }
 
-    /// The days that fit at a readable width, up to the span picked.
     private var span: Int {
-        let board = width - (showSidebar ? sidebarWidth : 0) - (ui.selected != nil ? Self.inspectorWidth : 0) - 60
-        return max(1, min(ui.span, Int(board / Self.minDayWidth)))
+        fittingSpan(ui, width: width - (showSidebar ? sidebarWidth : 0) - (ui.selected != nil ? Self.inspectorWidth : 0))
     }
 
     var body: some View {
         NavigationStack {
             HStack(spacing: 0) {
                 if showSidebar {
-                    ItineraryList(store: store, ui: ui, compact: false)
-                        .frame(width: sidebarWidth)
+                    ItineraryList(store: store, ui: ui, compact: false, fullScreen: true)
+                        .frame(width: ui.full == .list ? nil : sidebarWidth)
                         .transition(.move(edge: .leading))
-                    Divider()
                 }
-                VStack(spacing: 0) {
-                    DayPager(store: store, ui: ui, span: span)
-                    CalendarBoard(store: store, ui: ui, days: windowDays(store: store, ui: ui, span: span), compact: false)
+                if ui.full != .list {
+                    if showSidebar { Divider() }
+                    VStack(spacing: 0) {
+                        DayPager(store: store, ui: ui, span: span, fullScreen: true)
+                        CalendarBoard(store: store, ui: ui, days: windowDays(store: store, ui: ui, span: span), compact: false, zooms: true)
+                    }
+                    .transition(.move(edge: .trailing))
                 }
             }
             .animation(.snappy, value: showSidebar)
@@ -120,13 +123,7 @@ struct OpenTripView: View {
                 ToolbarItem(placement: .principal) { TripTitle(store: store) }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     OnlineAvatars(store: store)
-                    Picker("Days", selection: $ui.span) {
-                        Text("1").tag(1)
-                        Text("3").tag(3)
-                        Text("7").tag(7)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 120)
+                    if ui.full != .list { SpanPicker(ui: ui) }
                     TripMenu(store: store, ui: ui)
                     if store.can.edit {
                         Button { ui.composer = ComposerSeed() } label: { Image(systemName: "plus") }
@@ -136,7 +133,7 @@ struct OpenTripView: View {
             }
             .inspector(isPresented: Binding(get: { ui.selected != nil }, set: { if !$0 { ui.select(nil) } })) {
                 if let id = ui.selected {
-                    PlanDetailView(store: store, ui: ui, itemId: id)
+                    PlanPane(store: store, ui: ui, itemId: id, inspector: true)
                         .inspectorColumnWidth(min: 300, ideal: Self.inspectorWidth, max: 420)
                 }
             }
@@ -157,23 +154,33 @@ struct HalfOpenTripView: View {
         NavigationStack {
             let layout = sideBySide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             layout {
-                // First page: the calendar for the day (or three, if there's room).
-                VStack(spacing: 0) {
-                    DayPager(store: store, ui: ui, span: pageSpan)
-                    CalendarBoard(store: store, ui: ui, days: windowDays(store: store, ui: ui, span: pageSpan), compact: true)
-                }
-                .frame(width: sideBySide ? size.width / 2 : nil, height: sideBySide ? nil : size.height / 2)
-                Divider()
-                // Second page: the plan you picked, else the day's list.
+                // First page: the calendar for the day (or three, if there's room), or the whole
+                // trip's list if that's what is full screen.
                 Group {
-                    if let id = ui.selected {
-                        PlanDetailView(store: store, ui: ui, itemId: id)
+                    if ui.full == .list {
+                        ItineraryList(store: store, ui: ui, compact: false, fullScreen: true)
                     } else {
-                        ItineraryList(store: store, ui: ui, compact: true, onlyDay: ui.focusDay)
+                        VStack(spacing: 0) {
+                            DayPager(store: store, ui: ui, span: span, fullScreen: true)
+                            CalendarBoard(store: store, ui: ui, days: windowDays(store: store, ui: ui, span: span), compact: twoPages, zooms: !twoPages)
+                        }
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(width: twoPages && sideBySide ? size.width / 2 : nil, height: twoPages && !sideBySide ? size.height / 2 : nil)
+                if twoPages {
+                    Divider()
+                    // Second page: the plan you picked, else the day's list.
+                    Group {
+                        if let id = ui.selected {
+                            PlanPane(store: store, ui: ui, itemId: id)
+                        } else {
+                            ItineraryList(store: store, ui: ui, compact: true, onlyDay: ui.focusDay, fullScreen: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
+            .animation(.snappy, value: twoPages)
             .onAppear(perform: followSelection)
             .onChange(of: ui.selected) { followSelection() }
             .navigationBarTitleDisplayMode(.inline)
@@ -184,10 +191,7 @@ struct HalfOpenTripView: View {
                 }
                 ToolbarItem(placement: .principal) { TripTitle(store: store) }
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    if ui.selected != nil {
-                        Button { ui.select(nil) } label: { Image(systemName: "list.bullet") }
-                            .accessibilityLabel("Show the day")
-                    }
+                    if ui.full == .calendar && !twoPages { SpanPicker(ui: ui) }
                     TripMenu(store: store, ui: ui)
                     if store.can.edit {
                         Button { ui.composer = ComposerSeed(day: ui.focusDay) } label: { Image(systemName: "plus") }
@@ -201,17 +205,63 @@ struct HalfOpenTripView: View {
     /// The calendar page shows the day of the plan open on the other page.
     private func followSelection() {
         guard let id = ui.selected, let day = store.state.items[id]?.day,
-              !windowDays(store: store, ui: ui, span: pageSpan).contains(day) else { return }
+              !windowDays(store: store, ui: ui, span: span).contains(day) else { return }
         ui.focusDay = day
     }
 
-    private var pageSpan: Int {
+    /// Something on each side of the fold. A full-screen pane goes across it, until you open a plan.
+    private var twoPages: Bool { ui.full == nil || ui.selected != nil }
+
+    private var span: Int {
+        guard twoPages else { return fittingSpan(ui, width: size.width) }
         let pageWidth = sideBySide ? size.width / 2 : size.width
         return pageWidth > 700 ? 3 : 1
     }
 }
 
+/// An open plan beside the calendar or the list, with a way to close it.
+private struct PlanPane: View {
+    let store: TripStore
+    let ui: TripUI
+    let itemId: String
+    /// In an inspector, which brings its own margins and background.
+    var inspector = false
+
+    var body: some View {
+        let plan = PlanDetailView(store: store, ui: ui, itemId: itemId)
+        Group {
+            if inspector { plan } else { plan.paneMargins() }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            PaneBar(title: "Details") {
+                PaneButton(symbol: "xmark", label: "Close plan") { withAnimation(.snappy) { ui.select(nil) } }
+            }
+        }
+    }
+}
+
+/// How many days the calendar shows side by side.
+private struct SpanPicker: View {
+    @Bindable var ui: TripUI
+
+    var body: some View {
+        Picker("Days", selection: $ui.span) {
+            Text("1").tag(1)
+            Text("3").tag(3)
+            Text("7").tag(7)
+        }
+        .pickerStyle(.segmented)
+        .frame(width: 120)
+    }
+}
+
 // MARK: - Day navigation
+
+/// The days that fit a calendar `width` wide at a readable size, up to the span picked.
+private func fittingSpan(_ ui: TripUI, width: CGFloat) -> Int {
+    let day = ui.full == .calendar && ui.selected == nil ? CalendarBoard.minDayWidthFullScreen : CalendarBoard.minDayWidth
+    return max(1, min(ui.span, Int((width - 60) / day)))
+}
 
 /// The days the calendar shows: `span` days from the focus day, kept inside the trip.
 func windowDays(store: TripStore, ui: TripUI, span: Int? = nil) -> [String] {
@@ -228,6 +278,8 @@ struct DayPager: View {
     let store: TripStore
     @Bindable var ui: TripUI
     let span: Int
+    /// Offer to give the calendar the whole screen (when there's a list beside it to hide).
+    var fullScreen = false
 
     private var all: [String] { Fmt.days(from: store.state.trip.startDate, to: store.state.trip.endDate) }
 
@@ -251,9 +303,11 @@ struct DayPager: View {
             Button { move(span) } label: { Image(systemName: "chevron.right") }
                 .disabled(i + days.count >= all.count)
                 .accessibilityLabel("Later")
+            if fullScreen { FullScreenButton(ui: ui, pane: .calendar) }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 6)
+        .padding(.leading)
+        .padding(.trailing, fullScreen ? 6 : nil)
+        .padding(.vertical, fullScreen ? 0 : 6)
         .background(.bar)
         .gesture(DragGesture(minimumDistance: 30).onEnded { v in
             if abs(v.translation.width) > abs(v.translation.height) { move(v.translation.width < 0 ? span : -span) }
@@ -266,14 +320,11 @@ struct DayPager: View {
     }
 
     private func move(_ n: Int) {
-        let days = windowDays(store: store, ui: ui, span: span)
-        guard let first = days.first, let i = all.firstIndex(of: first) else { return }
-        let j = max(0, min(all.count - 1, i + n))
-        withAnimation(.snappy) { ui.focusDay = all[j] }
+        turnDays(store: store, ui: ui, from: windowDays(store: store, ui: ui, span: span), by: n)
     }
 
     private func jumpToToday() {
         let today = Fmt.now(in: store.state.trip.tz).day
-        if all.contains(today) { withAnimation(.snappy) { ui.focusDay = today } }
+        if all.contains(today) { ui.focusDay = today }
     }
 }

@@ -1,0 +1,10 @@
+// Who signs the app. To run it on your own iPhone, put your team and a bundle identifier of
+// your own in Signing.local.xcconfig, next to this file; git ignores it.
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   PRODUCT_BUNDLE_IDENTIFIER = app.hermes.trips.ABCDE12345
+
+DEVELOPMENT_TEAM =
+PRODUCT_BUNDLE_IDENTIFIER = app.hermes.trips
+
+#include? "Signing.local.xcconfig"

@@ -1,61 +1,124 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import HermesCore
 import HermesSync
 
-/// Sends a trip as a file. Anyone with Hermes opens it to get their own copy; nothing
-/// needs a server. It's a copy: later changes don't follow it.
-struct ShareCopySheet: View {
+/// Sends a trip out of the app: as text for a friend to read, or as a JSON file that Hermes
+/// (or Claude) opens. Nothing needs a server. It's a copy: later changes don't follow it.
+struct ExportSheet: View {
     let state: TripState
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("timeFormat") private var timeFormat = "12h"
+    @State private var format = Format.text
     @State private var includePrivate = false
     @State private var file: URL?
     @State private var copied = false
+
+    private enum Format { case text, json }
 
     private var hasPrivate: Bool {
         state.bookings.values.contains { !$0.confirmation.isEmpty || !($0.details ?? [:]).isEmpty }
     }
     private var hasFiles: Bool { state.items.values.contains { !($0.attachments ?? []).isEmpty } }
     private var data: Data { TripFile.write(state, includePrivate: includePrivate) }
+    private var itinerary: TripText? {
+        TripText(state, range: Fmt.range, day: Fmt.day, time: { Fmt.time($0, twelveHour: timeFormat != "24h") })
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    if let file {
-                        ShareLink(item: file, preview: SharePreview(state.trip.name, icon: Image(systemName: "suitcase"))) {
-                            Label("Send the trip file", systemImage: "square.and.arrow.up")
-                        }
+                    Picker("Format", selection: $format) {
+                        Text("Text").tag(Format.text)
+                        Text("JSON").tag(Format.json)
                     }
-                    Button {
-                        UIPasteboard.general.string = String(decoding: data, as: UTF8.self)
-                        copied = true
-                    } label: {
-                        Label(copied ? "Copied" : "Copy as text", systemImage: copied ? "checkmark" : "doc.on.doc")
-                    }
-                } footer: {
-                    Text("Send it by AirDrop, Messages or email; whoever opens it in Hermes gets their own copy. Later changes don't follow it: send a new copy, or share the trip live.")
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 }
-                if hasPrivate {
-                    Section {
-                        Toggle("Include confirmation codes", isOn: $includePrivate)
-                    } footer: {
-                        Text("Confirmation codes and booking details such as seats and door codes. Leave this off unless everyone you send it to should have them.")
-                    }
-                }
-                if hasFiles {
-                    Section {
-                        Label("Files on plans aren't included.", systemImage: "paperclip")
-                            .foregroundStyle(.secondary)
-                    }
+                switch format {
+                case .text: textSections
+                case .json: jsonSections
                 }
             }
-            .navigationTitle("Send a copy")
+            .navigationTitle("Export")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .onChange(of: format) { copied = false }
             .task(id: includePrivate) {
                 copied = false
                 file = write()
             }
+        }
+    }
+
+    // MARK: Text
+
+    @ViewBuilder private var textSections: some View {
+        if let itinerary {
+            Section {
+                ShareLink(item: itinerary.plain, subject: Text(state.trip.name),
+                          preview: SharePreview(state.trip.name, icon: Image(systemName: "suitcase"))) {
+                    Label("Send the itinerary", systemImage: "square.and.arrow.up")
+                }
+                copyButton("Copy the itinerary") { UIPasteboard.general.items = [itinerary.pasteboardItem] }
+            } footer: {
+                Text("For anyone to read. Ideas without a day, notes, costs and confirmation codes aren't in it.")
+            }
+            Section("Preview") {
+                ForEach(Array(itinerary.parts.enumerated()), id: \.offset) { _, part in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(part.heading).font(.subheadline.weight(.bold))
+                        Text(part.lines.joined(separator: "\n")).font(.subheadline).lineSpacing(3)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .listRowSeparator(.hidden)
+                }
+            }
+        } else {
+            Section {
+                Text("There's nothing to send yet. Give a plan a day and a time, and it shows up here.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: JSON
+
+    @ViewBuilder private var jsonSections: some View {
+        Section {
+            if let file {
+                ShareLink(item: file, preview: SharePreview(state.trip.name, icon: Image(systemName: "suitcase"))) {
+                    Label("Send the trip file", systemImage: "square.and.arrow.up")
+                }
+            }
+            copyButton("Copy the JSON") { UIPasteboard.general.string = String(decoding: data, as: UTF8.self) }
+        } footer: {
+            Text("For someone with Hermes, who gets their own copy of the whole trip, or for Claude to work on. Later changes don't follow it: send it again, or share the trip live.")
+        }
+        if hasPrivate {
+            Section {
+                Toggle("Include confirmation codes", isOn: $includePrivate).tint(.switchOn)
+            } footer: {
+                Text("Confirmation codes and booking details such as seats and door codes. Leave this off unless everyone you send it to should have them.")
+            }
+        }
+        if hasFiles {
+            Section {
+                Label("Files on plans aren't included.", systemImage: "paperclip")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func copyButton(_ title: String, copy: @escaping () -> Void) -> some View {
+        Button {
+            copy()
+            copied = true
+        } label: {
+            Label(copied ? "Copied" : title, systemImage: copied ? "checkmark" : "doc.on.doc")
         }
     }
 
@@ -67,6 +130,25 @@ struct ShareCopySheet: View {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appending(path: (name.isEmpty ? "Trip" : name) + ".json")
         return (try? data.write(to: url)) != nil ? url : nil
+    }
+}
+
+private extension TripText {
+    /// Bare text, plus the same with bold headings for apps that take it (Notes, Mail).
+    var pasteboardItem: [String: Any] {
+        var item: [String: Any] = [UTType.utf8PlainText.identifier: plain]
+        let regular = UIFont(name: "Helvetica", size: 13) ?? .systemFont(ofSize: 13)
+        let bold = UIFont(name: "Helvetica-Bold", size: 13) ?? .boldSystemFont(ofSize: 13)
+        let rich = NSMutableAttributedString()
+        for (i, part) in parts.enumerated() {
+            rich.append(NSAttributedString(string: (i == 0 ? "" : "\n") + part.heading + "\n", attributes: [.font: bold]))
+            rich.append(NSAttributedString(string: part.lines.joined(separator: "\n") + "\n", attributes: [.font: regular]))
+        }
+        if let rtf = try? rich.data(from: NSRange(location: 0, length: rich.length),
+                                    documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]) {
+            item[UTType.rtf.identifier] = rtf
+        }
+        return item
     }
 }
 
@@ -161,7 +243,7 @@ struct PublishSheet: View {
                 Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
             }
         } footer: {
-            Text("The trip moves to \(host): it leaves this phone's list and comes back as a live trip, which still opens offline. Files on plans are uploaded too.")
+            Text("The trip moves to \(host) and becomes a live one, files on plans included. It's still saved whole on this phone, so it opens even if you lose the server.")
         }
     }
 

@@ -21,6 +21,10 @@ public enum Action: Sendable {
     case setLegs([String: Leg?])
     case addBooking(itemId: String, booking: Booking)
     case updateBooking(id: String, coalesce: String? = nil, change: @Sendable (inout Booking) -> Void)
+    /// A booking with no plan of its own: a hotel, which the calendar shows above its nights.
+    case addStay(Booking, place: Place? = nil)
+    /// Plans that were for this booking stay, unlocked.
+    case deleteBooking(id: String)
     case addPlace(Place)
     case updateTrip(coalesce: String? = nil, change: @Sendable (inout Trip) -> Void)
     case updateMember(id: String, coalesce: String? = nil, change: @Sendable (inout Member) -> Void)
@@ -112,6 +116,17 @@ public func applyAction(_ s: TripState, _ a: Action) -> TripState {
         guard var b = s.bookings[id] else { return s }
         change(&b)
         s.bookings[id] = b
+    case .addStay(let booking, let place):
+        s.bookings[booking.id] = booking
+        if let place { s.places[place.id] = place }
+    case .deleteBooking(let id):
+        guard s.bookings[id] != nil else { return s }
+        s.bookings[id] = nil
+        for (k, it) in s.items where it.bookingId == id {
+            s.items[k]?.bookingId = nil
+            s.items[k]?.locked = false
+            if it.status == .booked { s.items[k]?.status = it.isScheduled ? .planned : .idea }
+        }
     case .addPlace(let place):
         s.places[place.id] = place
     case .updateTrip(_, let change):

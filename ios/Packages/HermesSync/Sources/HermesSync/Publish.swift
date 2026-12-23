@@ -13,6 +13,8 @@ public enum Publish {
         public var slug: String
         /// What didn't come along, in sentences ("Couldn't invite Maya: ...").
         public var notes: [String]
+        /// Some plans or files didn't make it (people without an email don't count).
+        public var incomplete = false
     }
 
     /// `me` is your member id on the local trip; `emails` maps other member ids to the
@@ -21,6 +23,7 @@ public enum Publish {
     public static func trip(_ s: TripState, me: String, emails: [String: String], api: APIClient,
                             files: (Attachment) -> Data?, progress: @escaping (String) -> Void = { _ in }) async throws -> Result {
         var notes: [String] = []
+        var incomplete = false
         let myName = s.member(me)?.name.trimmingCharacters(in: .whitespaces)
         progress("Creating the trip…")
         let slug = try await api.createTrip(name: s.trip.name, startDate: s.trip.startDate, endDate: s.trip.endDate,
@@ -46,7 +49,12 @@ public enum Publish {
         if !left.isEmpty {
             notes.append("Not on the live trip (no email): \(ListFormatter.localizedString(byJoining: left)). Invite them from Hermes on the web to add them.")
         }
-        let mapped = remap(s, ids: ids)
+        var mapped = remap(s, ids: ids)
+        // No travelers means everyone: a booking whose people were all left off becomes yours, so
+        // its codes don't go to the whole trip.
+        for (k, b) in s.bookings where !b.travelers.isEmpty && mapped.bookings[k]?.travelers.isEmpty == true && !myServerId.isEmpty {
+            mapped.bookings[k]?.travelers = [myServerId]
+        }
 
         // Files on plans go up first, so the plans can point at them.
         var items = mapped.items
@@ -54,12 +62,13 @@ public enum Publish {
         for it in withFiles {
             var kept: [Attachment] = []
             for a in it.attachments ?? [] {
-                guard let data = files(a) else { continue }
+                guard let data = files(a) else { continue } // it isn't on this phone either
                 progress("Uploading \(a.name)…")
                 do {
                     kept.append(try await api.upload(slug: slug, data: data, filename: a.name, mime: a.mime))
                 } catch {
                     notes.append("Couldn't upload \(a.name): \(error.localizedDescription)")
+                    incomplete = true
                 }
             }
             items[it.id]?.attachments = kept.isEmpty ? nil : kept
@@ -102,9 +111,10 @@ public enum Publish {
             refused += results.compactMap(\.error)
         }
         if !refused.isEmpty {
+            incomplete = true
             notes.append("\(refused.count) changes were refused by the server, e.g. “\(refused[0])”.")
         }
-        return Result(slug: slug, notes: notes)
+        return Result(slug: slug, notes: notes, incomplete: incomplete)
     }
 
     /// The trip with member ids moved to the server's: people not in `ids` are taken off

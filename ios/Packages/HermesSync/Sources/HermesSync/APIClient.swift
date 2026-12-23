@@ -201,8 +201,14 @@ public struct APIClient: Sendable {
         return url("/api/t/\(slug)/files/\(sha)", query: q)
     }
 
-    public func file(slug: String, sha: String) async throws -> Data {
-        try await send(request("/api/t/\(slug)/files/\(sha)"))
+    /// `ahead`: fetched in case it's wanted later, so not over mobile data or in Low Data Mode.
+    public func file(slug: String, sha: String, ahead: Bool = false) async throws -> Data {
+        var r = request("/api/t/\(slug)/files/\(sha)")
+        if ahead {
+            r.allowsExpensiveNetworkAccess = false
+            r.allowsConstrainedNetworkAccess = false
+        }
+        return try await send(r)
     }
 
     /// Uploads one file; the answer is its attachment record (id = sha256).

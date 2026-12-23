@@ -8,6 +8,7 @@ import HermesSync
 struct AccessSignInGate: View {
     @Environment(AppModel.self) private var model
     @State private var showing = false
+    @State private var leaving: LeaveServer?
 
     var body: some View {
         VStack(spacing: 20) {
@@ -26,14 +27,15 @@ struct AccessSignInGate: View {
             } label: {
                 Text("Sign in").bold().frame(maxWidth: 280).padding(.vertical, 6)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentButton()
             if let error = model.error {
                 Text(error).font(.footnote).foregroundStyle(.red)
             }
             Spacer()
-            Button("Use a different server") { model.forgetServer() }
+            Button("Use a different server") { leaving = .forget }
                 .font(.footnote)
         }
+        .leaveServerDialog($leaving)
         .padding(28)
         .frame(maxWidth: 520)
         .sheet(isPresented: $showing) {

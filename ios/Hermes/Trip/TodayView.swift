@@ -41,7 +41,10 @@ struct TodayView: View {
                             if !city.isEmpty { Text(city) }
                             if let hotel = hotelFor(store.state, night: day) {
                                 Text("·")
-                                Label(hotel.title, systemImage: "bed.double.fill").lineLimit(1)
+                                Button { ui.stay = .edit(hotel.id) } label: {
+                                    Label(hotel.title, systemImage: "bed.double.fill").lineLimit(1)
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                         .font(.subheadline)

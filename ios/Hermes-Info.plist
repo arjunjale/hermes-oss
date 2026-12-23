@@ -8,6 +8,9 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<!-- Asked if the app reaches for something on the local network (a server on your Wi-Fi). -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Hermes uses your Wi-Fi to edit trips together with your computer, or with a Hermes server at home.</string>
 	<!-- Trip files (.json, as Hermes exports and imports them): "Open in Hermes" from AirDrop,
 	     Messages, Mail and Files. The app gets its own copy, so not in place. -->
 	<key>CFBundleDocumentTypes</key>

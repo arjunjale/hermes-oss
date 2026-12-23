@@ -11,8 +11,13 @@ struct ItineraryList: View {
     let compact: Bool
     /// Show just this day (the half-open layout's second page).
     var onlyDay: String?
+    /// Offer to give the list the whole screen (when it's beside the calendar).
+    var fullScreen = false
 
     @Environment(\.timeFormat24) private var h24
+
+    /// Any wider than this and a row is hard to read across.
+    private static let maxWidth: CGFloat = 800
 
     private var days: [String] {
         if let onlyDay { return [onlyDay] }
@@ -33,7 +38,7 @@ struct ItineraryList: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
+        let list = ScrollViewReader { proxy in
             List(selection: Binding(get: { compact ? nil : ui.selected }, set: { ui.select($0) })) {
                 if onlyDay == nil {
                     unplannedSection
@@ -55,6 +60,16 @@ struct ItineraryList: View {
             }
             .listStyle(.insetGrouped)
             .onAppear { if onlyDay == nil, !ui.focusDay.isEmpty { proxy.scrollTo(ui.focusDay, anchor: .top) } }
+        }
+        if fullScreen {
+            list
+                .frame(maxWidth: Self.maxWidth)
+                .paneMargins()
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    PaneBar(title: "Plan") { FullScreenButton(ui: ui, pane: .list) }
+                }
+        } else {
+            list
         }
     }
 
@@ -78,7 +93,7 @@ struct ItineraryList: View {
                             .background(item.kind.color, in: RoundedRectangle(cornerRadius: 8))
                             .foregroundStyle(.white)
                     }
-                    .swipeActions(edge: .trailing) { deleteAction(item) }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) { deleteAction(item) }
             }
             if store.can.edit {
                 Button { ui.composer = ComposerSeed() } label: {
@@ -101,10 +116,12 @@ struct ItineraryList: View {
         let gaps = Dictionary(model.gaps.map { ($0.toId, $0) }, uniquingKeysWith: { a, _ in a })
         let index = (Fmt.days(from: store.state.trip.startDate, to: store.state.trip.endDate).firstIndex(of: day) ?? 0) + 1
         return Section {
-            if let hotel = hotelFor(store.state, night: day) {
-                Label(hotel.title, systemImage: "bed.double.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            ForEach(hotelsFor(store.state, night: day)) { hotel in
+                Button { ui.stay = .edit(hotel.id) } label: {
+                    Label(hotel.title, systemImage: "bed.double.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
             if items.isEmpty {
                 Text("Nothing planned")
@@ -123,10 +140,10 @@ struct ItineraryList: View {
                         .onTapGesture { open(item) }
                 }
                 .tag(item.id)
-                .swipeActions(edge: .trailing) { deleteAction(item) }
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) { deleteAction(item) }
                 .swipeActions(edge: .leading) {
                     if store.can.edit && !item.locked {
-                        Button { store.dispatch(.unschedule(id: item.id)) } label: { Label("Unplan", systemImage: "tray.and.arrow.down") }
+                        Button { unplan(item, store: store) } label: { Label("Unplan", systemImage: "tray.and.arrow.down") }
                             .tint(.gray)
                     }
                 }
@@ -158,8 +175,7 @@ struct ItineraryList: View {
     private func deleteAction(_ item: Item) -> some View {
         if store.can.edit && !item.locked {
             Button(role: .destructive) {
-                if ui.selected == item.id { ui.select(nil) }
-                store.dispatch(.delete(id: item.id))
+                delete(item, store: store, ui: ui)
             } label: { Label("Delete", systemImage: "trash") }
         }
     }
@@ -185,6 +201,8 @@ struct PlanRow: View {
             VStack(alignment: .trailing, spacing: 1) {
                 if let s = item.startMin {
                     Text(Fmt.time(s, twelveHour: !h24)).font(.footnote.monospacedDigit().weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                     Text(Fmt.duration(item.durationMin)).font(.caption2).foregroundStyle(.secondary)
                 }
             }
@@ -192,7 +210,7 @@ struct PlanRow: View {
             KindBadge(kind: item.kind, symbol: symbolFor(item, booking: booking), size: 26)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    Text(item.title).font(.subheadline.weight(.medium)).lineLimit(2)
+                    Text(item.title).font(.subheadline.weight(.medium)).lineLimit(3)
                     if item.locked { Image(systemName: "lock.fill").font(.caption2).foregroundStyle(.secondary) }
                     if conflict { Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.red) }
                 }
@@ -211,9 +229,13 @@ struct PlanRow: View {
             }
             Spacer(minLength: 0)
             if !item.votes.isEmpty {
-                Label("\(item.votes.count)", systemImage: "hand.thumbsup.fill")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                // Not a Label: in a list that reserves a wide icon column, which the title needs.
+                HStack(spacing: 3) {
+                    Image(systemName: "hand.thumbsup.fill")
+                    Text("\(item.votes.count)")
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)

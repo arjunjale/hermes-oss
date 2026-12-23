@@ -253,7 +253,7 @@ public struct Landing: Hashable, Sendable {
 }
 
 /// "Sam", "Sam & Maya", "Sam, Maya & Leo", "Everyone".
-private func namesOf(_ state: TripState, _ ids: [String]) -> (who: String, one: Bool) {
+func namesOf(_ state: TripState, _ ids: [String]) -> (who: String, one: Bool) {
     let names = state.members.filter { ids.contains($0.id) }
         .map { $0.name.split(separator: " ", omittingEmptySubsequences: false).first.map(String.init) ?? "" }
     let everyone = names.count > 1 && names.count == state.members.count

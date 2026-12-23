@@ -40,6 +40,9 @@ struct AttachmentsSection: View {
                     }
                     .padding(.vertical, 4)
                 }
+                // On a row, like the pickers below: a modifier on the section goes on every row,
+                // and several previews of one file close each other.
+                .quickLookPreview($preview)
             }
             if uploading > 0 {
                 HStack { ProgressView(); Text("Uploading \(uploading)…").foregroundStyle(.secondary) }
@@ -49,37 +52,36 @@ struct AttachmentsSection: View {
                 PhotosPicker(selection: $photos, maxSelectionCount: 10, matching: .any(of: [.images, .screenshots])) {
                     Label("Add photos", systemImage: "photo.on.rectangle")
                 }
+                .onChange(of: photos) {
+                    let picked = photos
+                    photos = []
+                    Task {
+                        for p in picked {
+                            guard let data = try? await p.loadTransferable(type: Data.self) else { continue }
+                            let type = p.supportedContentTypes.first ?? .jpeg
+                            let ext = type.preferredFilenameExtension ?? "jpg"
+                            await upload(data, name: "Photo \(atts.count + 1).\(ext)", mime: type.preferredMIMEType ?? "image/jpeg")
+                        }
+                    }
+                }
                 Button { importing = true } label: { Label("Add files", systemImage: "doc.badge.plus") }
+                    .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+                        guard case .success(let urls) = result else { return }
+                        Task {
+                            for url in urls {
+                                let ok = url.startAccessingSecurityScopedResource()
+                                defer { if ok { url.stopAccessingSecurityScopedResource() } }
+                                guard let data = try? Data(contentsOf: url) else { continue }
+                                let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+                                await upload(data, name: url.lastPathComponent, mime: mime)
+                            }
+                        }
+                    }
             } else if atts.isEmpty {
                 Text(store.mode == .demo ? "Files need a Hermes server." : "No files.").foregroundStyle(.secondary)
             }
         } header: {
             Text("Files")
-        }
-        .quickLookPreview($preview)
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            guard case .success(let urls) = result else { return }
-            Task {
-                for url in urls {
-                    let ok = url.startAccessingSecurityScopedResource()
-                    defer { if ok { url.stopAccessingSecurityScopedResource() } }
-                    guard let data = try? Data(contentsOf: url) else { continue }
-                    let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-                    await upload(data, name: url.lastPathComponent, mime: mime)
-                }
-            }
-        }
-        .onChange(of: photos) {
-            let picked = photos
-            photos = []
-            Task {
-                for p in picked {
-                    guard let data = try? await p.loadTransferable(type: Data.self) else { continue }
-                    let type = p.supportedContentTypes.first ?? .jpeg
-                    let ext = type.preferredFilenameExtension ?? "jpg"
-                    await upload(data, name: "Photo \(atts.count + 1).\(ext)", mime: type.preferredMIMEType ?? "image/jpeg")
-                }
-            }
         }
     }
 
@@ -95,11 +97,10 @@ struct AttachmentsSection: View {
             }
             return
         }
-        guard let api = store.client else { return }
         uploading += 1
         defer { uploading -= 1 }
         do {
-            let a = try await api.upload(slug: store.slug, data: data, filename: name, mime: mime)
+            let a = try await store.upload(data, name: name, mime: mime)
             store.dispatch(.attach(id: item.id, attachments: [a]))
             error = nil
         } catch {
@@ -109,28 +110,11 @@ struct AttachmentsSection: View {
 
     private func open(_ a: Attachment) async {
         do {
-            let url = try await AttachmentFiles.local(store: store, attachment: a)
+            let url = try await store.file(a)
             preview = url
         } catch {
             self.error = error.localizedDescription
         }
-    }
-}
-
-/// Downloads attachments into Caches, named for Quick Look, once.
-enum AttachmentFiles {
-    static func local(store: TripStore, attachment a: Attachment) async throws -> URL {
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appending(path: "attachments/\(a.id)", directoryHint: .isDirectory)
-        let safe = a.name.replacingOccurrences(of: "/", with: "-")
-        let url = dir.appending(path: safe.isEmpty ? "file" : safe)
-        if let mine = store.localFile(a) { return mine }
-        if FileManager.default.fileExists(atPath: url.path) { return url }
-        guard let api = store.client else { throw APIError.offline("Files need a connection the first time.") }
-        let data = try await api.file(slug: store.slug, sha: a.id)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try data.write(to: url, options: .atomic)
-        return url
     }
 }
 
@@ -158,7 +142,7 @@ struct AttachmentTile: View {
         }
         .task(id: attachment.id) {
             guard attachment.mime.hasPrefix("image/"),
-                  let url = try? await AttachmentFiles.local(store: store, attachment: attachment),
+                  let url = try? await store.file(attachment),
                   let img = UIImage(contentsOfFile: url.path) else { return }
             image = await img.byPreparingThumbnail(ofSize: CGSize(width: 200, height: 200))
         }

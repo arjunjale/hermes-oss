@@ -1,0 +1,4 @@
+/* What needs a Hermes server and can't work from the phone: the "Public link..." menu item. */
+.menu-item:has(.lucide-earth, .lucide-globe-2) {
+  display: none;
+}

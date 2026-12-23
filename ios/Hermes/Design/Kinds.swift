@@ -109,7 +109,9 @@ func symbolFor(_ item: Item, booking: Booking?) -> String {
 
 extension Color {
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
-        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+        let light = UIColor(hex: light), dark = UIColor(hex: dark)
+        // @Sendable: SwiftUI also asks for colors off the main thread (as the app leaves the screen).
+        return Color(uiColor: UIColor { @Sendable in $0.userInterfaceStyle == .dark ? dark : light })
     }
 
     /// "#3b6cf6" (member colors come from the server like this).

@@ -36,6 +36,8 @@ public final class TripStore {
     public private(set) var canRedo = false
     /// A short message to show briefly ("Not saved: ...").
     public var toast: String?
+    /// The message is about an edit you can take back.
+    public private(set) var toastUndo = false
     /// Set when the server says we're signed out; the app shows sign-in.
     public private(set) var signedOut = false
     /// Edits waiting to reach the server.
@@ -57,9 +59,14 @@ public final class TripStore {
     @ObservationIgnored private var streamTask: Task<Void, Never>?
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored private var retry = 0
+    /// Why the server turned down edits since `replace` last looked.
+    @ObservationIgnored private var refusals: [String] = []
     /// A local trip that was deleted or moved to a server: never save it again.
     @ObservationIgnored private var discarded = false
     @ObservationIgnored private var active = false
+    /// Told about every edit made here to a local trip, so a computer linked to it sees it too
+    /// (Link/TripLink.swift). nil changes: something else about the trip changed (who you are on it).
+    @ObservationIgnored var onLocalEdit: (([Change]?) -> Void)?
 
     private static let maxHistory = 200
 
@@ -121,6 +128,16 @@ public final class TripStore {
         await reload()
     }
 
+    /// Whether the trip is open on screen (and following the server).
+    public var isActive: Bool { active }
+
+    /// Sends what's waiting and saves the server's current version, without opening the trip.
+    public func catchUp() async {
+        guard mode == .server, !active else { return }
+        if !queue.isEmpty { await flush() }
+        await reload()
+    }
+
     /// Stop the live stream (the app went to the background). Queued edits stay queued.
     public func stop() {
         saveNow()
@@ -149,6 +166,7 @@ public final class TripStore {
         if next == prev { return }
         let changes = diff(prev, next)
         if changes.isEmpty { return }
+        if toastUndo { show(nil) } // its Undo would take back this edit instead
         let now = Date()
         let key = a.coalesceKey
         if let key, let c = coalesce, c.key == key, now.timeIntervalSince(c.at) < 1.5, var last = past.popLast() {
@@ -214,12 +232,14 @@ public final class TripStore {
         }
     }
 
-    public func show(_ message: String?) {
+    /// `undo` offers to take back the edit the message is about.
+    public func show(_ message: String?, undo: Bool = false) {
         toast = message
+        toastUndo = undo && message != nil
         toastTask?.cancel()
         guard let message else { return }
         toastTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(undo ? 7 : 4))
             if self?.toast == message { self?.toast = nil }
         }
     }
@@ -229,7 +249,10 @@ public final class TripStore {
     private func key(_ kind: EntityKind, _ entity: String) -> String { "\(kind.rawValue):\(entity)" }
 
     private func send(_ changes: [Change]) {
-        guard mode == .server else { return }
+        guard mode == .server else {
+            onLocalEdit?(changes)
+            return
+        }
         for c in changes {
             guard let op = toOp(c) else { continue }
             queue.append(op)
@@ -263,8 +286,7 @@ public final class TripStore {
         let batch = Array(queue.prefix(100))
         do {
             let results = try await api.sendOps(slug, client: clientId, ops: batch)
-            queue.removeFirst(min(batch.count, queue.count))
-            cache?.saveQueue(queue, slug: slug)
+            unqueue(batch)
             retry = 0
             let byId = Dictionary(batch.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             var rejected = 0
@@ -273,6 +295,7 @@ public final class TripStore {
                 if r.error != nil || r.dup == true { settle(op.kind, op.entity) } // no event will come for these
                 if let e = r.error {
                     rejected += 1
+                    refusals.append(e)
                     show("Not saved: \(e)")
                 }
             }
@@ -283,9 +306,9 @@ public final class TripStore {
             conn = .offline
         } catch let e as APIError where (e.status ?? 500) < 500 && e.status != 429 && e.status != nil {
             // Refused as a whole (e.g. no longer allowed): drop it and show the truth.
-            queue.removeFirst(min(batch.count, queue.count))
-            cache?.saveQueue(queue, slug: slug)
+            unqueue(batch)
             batch.forEach { settle($0.kind, $0.entity) }
+            refusals.append(e.localizedDescription)
             show(e.localizedDescription)
             await reload()
             return
@@ -299,32 +322,82 @@ public final class TripStore {
         if !queue.isEmpty { scheduleFlush(after: .milliseconds(40)) }
     }
 
+    /// Takes sent edits off the queue. By id, since another send may have finished in the meantime:
+    /// the front of the queue can already be edits made after these.
+    private func unqueue(_ batch: [Op]) {
+        let sent = Set(batch.map(\.id))
+        queue.removeAll { sent.contains($0.id) }
+        cache?.saveQueue(queue, slug: slug)
+    }
+
+    /// Sends everything that's waiting. Throws when the server can't be reached; what's left
+    /// stays queued.
+    private func sendAll() async throws {
+        while let next = queue.first?.id {
+            flushTask?.cancel()
+            await flush()
+            if signedOut { throw APIError.notSignedIn }
+            if queue.contains(where: { $0.id == next }) { throw APIError.offline("Can't reach the server.") }
+        }
+    }
+
+    /// The server's copy as it is this minute, after sending what's waiting here. Throws when it
+    /// can't be reached.
+    public func fresh() async throws -> TripSnapshot {
+        guard let api, mode == .server else { throw APIError.offline("This trip isn't on a server.") }
+        try await sendAll()
+        take(try await api.tripState(slug))
+        return snapshot
+    }
+
+    /// Makes the trip say what `target` says and waits until the server has it. It's one edit, so
+    /// one Undo takes it back. Returns what the server turned down.
+    public func replace(with target: TripState) async throws -> [String] {
+        let changes = diff(state, target)
+        guard !changes.isEmpty else { return [] }
+        refusals = []
+        past.append(changes)
+        future = []
+        coalesce = nil
+        canUndo = true
+        canRedo = false
+        send(changes)
+        state = target
+        saveNow()
+        try await sendAll()
+        return refusals
+    }
+
     // MARK: - Receiving
+
+    private func take(_ snap: TripSnapshot) {
+        pending = [:]
+        for op in queue { pending[key(op.kind, op.entity), default: 0] += 1 }
+        // Edits still waiting to be sent stay visible on top of the fresh copy.
+        state = queue.isEmpty ? snap.state : Self.applyQueued(queue, to: snap.state)
+        me = snap.me
+        slug = snap.slug.isEmpty ? slug : snap.slug
+        site = snap.site
+        seq = snap.seq
+        signedOut = false
+        saveCache()
+    }
 
     /// Re-reads the whole trip (after a rejected change, a role change, or a long absence).
     public func reload() async {
         guard let api else { return }
         do {
-            let snap = try await api.tripState(slug)
-            pending = [:]
-            for op in queue { pending[key(op.kind, op.entity), default: 0] += 1 }
-            var s = snap.state
-            // Edits still waiting to be sent stay visible on top of the fresh copy.
-            if !queue.isEmpty { s = Self.applyQueued(queue, to: s) }
-            state = s
-            me = snap.me
-            slug = snap.slug.isEmpty ? slug : snap.slug
-            site = snap.site
-            seq = snap.seq
-            signedOut = false
-            saveCache()
+            take(try await api.tripState(slug))
             if active { connect() }
         } catch APIError.notSignedIn {
             signedOut = true
             conn = .offline
+        } catch let e as APIError where e.status == 404 && isLoaded {
+            conn = .offline // nothing to reconnect to
+            if active { show("This trip isn't on the server any more. Your copy stays on this phone.") }
         } catch {
             conn = .offline
-            if isLoaded { show("Offline: showing your saved copy.") } else { show(error.localizedDescription) }
+            if !isLoaded { show(error.localizedDescription) } else if active { show("Offline: showing your saved copy.") }
             if active { scheduleReconnect() }
         }
     }
@@ -417,9 +490,9 @@ public final class TripStore {
             }
             return
         }
-        guard let cache, mode == .server else { return }
+        guard let cache, mode == .server, !discarded else { return }
         saveTask?.cancel()
-        let snap = TripSnapshot(state: state, me: me, seq: seq, slug: slug, site: site)
+        let snap = snapshot
         saveTask = Task {
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
@@ -427,18 +500,20 @@ public final class TripStore {
         }
     }
 
-    /// Saves a local trip now (before closing it or sharing it).
+    private var snapshot: TripSnapshot { TripSnapshot(state: state, me: me, seq: seq, slug: slug, site: site) }
+
+    /// Saves the trip on this phone now (before closing it, sharing it or leaving the app).
     public func saveNow() {
-        guard let local, mode == .local else { return }
+        guard !discarded, isLoaded else { return }
         saveTask?.cancel()
-        guard !discarded else { return }
-        local.save(LocalTrips.Saved(state: state, me: me.memberId))
+        if mode == .local { local?.save(LocalTrips.Saved(state: state, me: me.memberId)) }
+        if mode == .server { cache?.save(snapshot) }
     }
 
     // MARK: - Local trips
 
-    /// The trip was deleted from this phone (or moved to a server): stop saving it.
-    public func discardLocal() {
+    /// The trip was deleted from this phone (or moved to or from a server): stop saving it.
+    public func discard() {
         discarded = true
         saveTask?.cancel()
     }
@@ -448,6 +523,18 @@ public final class TripStore {
         guard mode == .local else { return }
         me.memberId = memberId
         saveNow()
+        onLocalEdit?(nil)
+    }
+
+    /// Applies an edit made on a linked computer to this local trip. It isn't yours to undo here:
+    /// undo takes back only what this phone did, as with anyone else's edits. Returns what the
+    /// edit touched as it now is (nil when it was deleted); throws a sentence if it's refused.
+    func applyLinked(_ op: Op) throws -> JSONObject? {
+        guard mode == .local, !discarded else { throw LinkedEditError("This trip isn't on the phone any more.") }
+        let after = try linkedEdit(op, to: state, me: me.memberId)
+        state = setEntity(state, op.kind, op.entity, after)
+        saveCache()
+        return entityJSON(state, op.kind, op.entity)
     }
 
     /// Keeps a file for a plan on this phone (local trips).
@@ -456,12 +543,31 @@ public final class TripStore {
         return try local.addFile(trip: slug, data: data, name: name, mime: mime, by: me.memberId, width: width, height: height)
     }
 
-    /// Where a local trip keeps an attachment's file, if it's here.
+    /// An attachment's file: the one on this phone, else the server's, which is then kept here.
+    public func file(_ a: Attachment) async throws -> URL {
+        if let mine = localFile(a) { return mine }
+        guard let api, let cache else { throw APIError.offline("That file isn't on this phone.") }
+        return try cache.saveFile(try await api.file(slug: slug, sha: a.id), for: a)
+    }
+
+    /// Adds a file to a server trip, and keeps it here too.
+    public func upload(_ data: Data, name: String, mime: String) async throws -> Attachment {
+        guard let api else { throw APIError.offline("Files need a Hermes server.") }
+        let a = try await api.upload(slug: slug, data: data, filename: name, mime: mime)
+        _ = try? cache?.saveFile(data, for: a)
+        return a
+    }
+
+    /// Where this phone keeps an attachment's file, if it's here.
     public func localFile(_ a: Attachment) -> URL? {
+        if mode == .server { return cache?.savedFile(a) }
         guard let local else { return nil }
         let url = local.fileURL(trip: slug, attachment: a)
         return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
+
+    /// A file of this local trip by its id alone (just uploaded, and not on a plan yet).
+    func localFile(id: String) -> URL? { local?.anyFile(trip: slug, id: id) }
 
     // MARK: - Server calls that aren't edits
 

@@ -7,6 +7,10 @@ import HermesSync
 @Observable
 final class TripUI {
     enum Tab: Hashable { case today, itinerary, day }
+    enum Pane: Hashable {
+        case calendar, list
+        var name: String { self == .calendar ? "Calendar" : "List" }
+    }
 
     var selected: String?
     /// The day the calendar shows first (and the compact Day tab shows).
@@ -14,7 +18,16 @@ final class TripUI {
     /// Days the open calendar shows side by side.
     var span = 3
     var tab: Tab = .today
+    /// The pane that has the whole unfolded screen; nil shows the calendar and the list. A plan
+    /// you open still comes up beside it.
+    var full: Pane?
+    /// The plan you've held on the calendar: it shows its handles and what you can do with it.
+    var editing: String?
+    /// Time marked on the calendar for a new plan.
+    var draft: TimeSlot?
     var composer: ComposerSeed?
+    /// The hotel editor.
+    var stay: StayTarget?
     var leg: LegTarget?
     /// The compact layout shows a selected plan as a sheet.
     var detailSheet = false
@@ -25,12 +38,23 @@ final class TripUI {
     var tripSheet: TripSheet?
 
     enum TripSheet: String, Identifiable {
-        case sendCopy, shareLive, settings
+        case export, shareLive, settings, computer
         var id: String { rawValue }
+    }
+
+    func toggleFull(_ pane: Pane) {
+        if full == pane {
+            full = nil
+        } else {
+            full = pane
+            select(nil)
+        }
     }
 
     func select(_ id: String?, sheet: Bool = false) {
         selected = id
+        editing = nil
+        draft = nil
         detailSheet = sheet && id != nil
     }
 }
@@ -77,19 +101,21 @@ struct TripScreen: View {
             .animation(.smooth, value: posture)
         }
         .environment(\.timeFormat24, UserDefaults.standard.string(forKey: "timeFormat") == "24h")
-        .sheet(item: $ui.composer) { seed in
+        .sheet(item: $ui.composer, onDismiss: { ui.draft = nil }) { seed in
             ComposerView(store: store, seed: seed) { id in
                 ui.select(id)
             }
         }
+        .sheet(item: $ui.stay) { StayEditor(store: store, target: $0) }
         .sheet(item: $ui.leg) { target in
             LegEditor(store: store, target: target)
                 .presentationDetents([.medium])
         }
         .sheet(item: $ui.tripSheet) { s in
             switch s {
-            case .sendCopy: ShareCopySheet(state: store.state)
+            case .export: ExportSheet(state: store.state)
             case .settings: TripSettingsSheet(store: store)
+            case .computer: LinkSheet(store: store)
             case .shareLive:
                 PublishSheet(tripId: store.slug) { slug in
                     // The phone copy is gone: close it, and the list opens the live trip.
@@ -168,11 +194,18 @@ struct TripTitle: View {
 
 struct ConnectionDot: View {
     let store: TripStore
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         switch (store.mode, store.conn) {
         case (.demo, _):
             Text("Demo").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+        case (.local, _) where model.link.isOn(for: store):
+            let here = model.link.computers > 0
+            Image(systemName: "laptopcomputer")
+                .font(.caption2)
+                .foregroundStyle(here ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary))
+                .accessibilityLabel(here ? "Open on a computer" : "Ready for a computer")
         case (.local, _):
             Image(systemName: "iphone")
                 .font(.caption2)
@@ -211,6 +244,7 @@ struct OnlineAvatars: View {
 struct TripMenu: View {
     let store: TripStore
     @Bindable var ui: TripUI
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Menu {
@@ -227,12 +261,17 @@ struct TripMenu: View {
             Divider()
             if store.mode == .local {
                 Button { ui.tripSheet = .settings } label: { Label("Trip and people", systemImage: "person.2") }
+                Button { ui.tripSheet = .computer } label: { Label("Edit on a computer…", systemImage: "laptopcomputer") }
             }
-            Button { ui.tripSheet = .sendCopy } label: { Label("Send a copy…", systemImage: "square.and.arrow.up") }
+            Button { ui.tripSheet = .export } label: { Label("Export…", systemImage: "square.and.arrow.up") }
             if store.mode == .local {
                 Button { ui.tripSheet = .shareLive } label: { Label("Share live…", systemImage: "person.2.wave.2") }
             }
             if store.mode == .server {
+                Button {
+                    model.copyToPhone(store.slug)
+                    store.show("Copied to this phone, as a trip of its own.")
+                } label: { Label("Make a copy on this phone", systemImage: "iphone") }
                 Button { Task { await store.reload() } } label: { Label("Refresh", systemImage: "arrow.clockwise") }
             }
         } label: {
@@ -247,14 +286,23 @@ struct ToastView: View {
 
     var body: some View {
         if let toast = store.toast {
-            Text(toast)
-                .font(.subheadline.weight(.medium))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(.regularMaterial, in: Capsule())
-                .padding(.bottom, 24)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-                .onTapGesture { store.show(nil) }
+            HStack(spacing: 14) {
+                Text(toast)
+                if store.toastUndo {
+                    Button("Undo") {
+                        store.undo()
+                        store.show(nil)
+                    }
+                    .fontWeight(.bold)
+                }
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.regularMaterial, in: Capsule())
+            .padding(.bottom, 24)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .onTapGesture { store.show(nil) }
         }
     }
 }

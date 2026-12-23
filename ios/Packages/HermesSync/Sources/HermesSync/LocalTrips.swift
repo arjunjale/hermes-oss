@@ -50,7 +50,9 @@ public struct LocalTrips: Sendable {
         return try? JSONDecoder().decode(Saved.self, from: data)
     }
 
+    /// Saving a trip nobody changed keeps the time it was last changed.
     public func save(_ s: Saved) {
+        if let was = load(s.id), was.state == s.state, was.me == s.me { return }
         guard !s.id.isEmpty, let data = try? JSONCoding.encoder.encode(s) else { return }
         try? data.write(to: file(s.id), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
@@ -59,6 +61,35 @@ public struct LocalTrips: Sendable {
     public func delete(_ id: String) {
         try? FileManager.default.removeItem(at: file(id))
         try? FileManager.default.removeItem(at: filesDirectory(id))
+    }
+
+    /// Makes a trip of its own here out of a server trip's saved copy: everything in it, with
+    /// nothing tying it to the server. Files come along if they're saved and you may download
+    /// them; `missing` counts the ones that don't. `name` gives it another name.
+    @discardableResult
+    public func adopt(_ s: TripSnapshot, from cache: TripCache, name: String? = nil) -> (saved: Saved, missing: Int) {
+        var state = s.state
+        var missing = 0
+        state.trip.id = newID("t")
+        if let name { state.trip.name = name }
+        for (id, it) in state.items {
+            guard let files = it.attachments, !files.isEmpty else { continue }
+            let kept = files.filter { a in
+                guard s.me.can.download, let from = cache.savedFile(a) else { return false }
+                let to = fileURL(trip: state.trip.id, attachment: a)
+                try? FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? FileManager.default.copyItem(at: from, to: to)
+                return FileManager.default.fileExists(atPath: to.path)
+            }
+            missing += files.count - kept.count
+            state.items[id]?.attachments = kept.isEmpty ? nil : kept
+        }
+        // "Private" is the server's mark for what it left out; here you can fill it in.
+        for id in state.bookings.keys { state.bookings[id]?.isPrivate = nil }
+        let me = state.member(s.me.memberId) != nil ? s.me.memberId : state.members.first?.id ?? ""
+        let saved = Saved(state: state, me: me)
+        save(saved)
+        return (saved, missing)
     }
 
     // MARK: - Attached files
@@ -71,6 +102,12 @@ public struct LocalTrips: Sendable {
     public func fileURL(trip: String, attachment a: Attachment) -> URL {
         let name = a.name.replacingOccurrences(of: "/", with: "-")
         return filesDirectory(trip).appending(path: "\(safe(a.id))/\(name.isEmpty ? "file" : name)")
+    }
+
+    /// The file kept under an id, whatever it's called.
+    func anyFile(trip: String, id: String) -> URL? {
+        let dir = filesDirectory(trip).appending(path: safe(id), directoryHint: .isDirectory)
+        return try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil).first
     }
 
     /// Keeps a file for a plan and describes it the way the server would: its id is the

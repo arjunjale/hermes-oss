@@ -7,15 +7,17 @@ import HermesSync
 /// Hermes server, the ones there.
 struct TripListView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(AppModel.myNameKey) private var myName = ""
     @State private var open: TripRef?
     @State private var sheet: ListSheet?
     @State private var importing = false
     @State private var deleting: String?
     @State private var notice: String?
+    @State private var asked: Set<String> = []
 
     enum ListSheet: Identifiable {
         case newTrip, settings, paste, server
-        case shareCopy(String), publish(String)
+        case export(String), publish(String), computer(String), versions(String)
         case result(ImportResult)
 
         var id: String {
@@ -24,8 +26,10 @@ struct TripListView: View {
             case .settings: "settings"
             case .paste: "paste"
             case .server: "server"
-            case .shareCopy(let id): "copy:\(id)"
+            case .export(let id): "export:\(id)"
             case .publish(let id): "publish:\(id)"
+            case .computer(let id): "computer:\(id)"
+            case .versions(let id): "versions:\(id)"
             case .result(let r): "result:\(r.id)"
             }
         }
@@ -38,11 +42,14 @@ struct TripListView: View {
         var id: String { ref.id }
     }
 
+    /// Each trip once: one with a copy here and on the server that don't match is a single card
+    /// that asks which is up to date.
     private var entries: [Entry] {
-        let phone = model.localTrips.map { Entry(ref: .local($0.id), summary: summarize($0.state, slug: $0.id), source: .phone) }
+        let two = model.twoVersions
+        let phone = model.localTrips.filter { t in !model.settling.contains(t.id) && !two.contains { $0.id == t.id } }.map { Entry(ref: .local($0.id), summary: summarize($0.state, slug: $0.id), source: .phone) }
         let host = model.server?.host ?? ""
         let server = (model.me?.trips ?? []).filter { !$0.archived }
-            .map { Entry(ref: .server($0.slug), summary: $0, source: .server(host)) }
+            .map { t in Entry(ref: .server(t.slug), summary: t, source: two.contains { $0.slug == t.slug } ? .two : .server(host)) }
         return phone + server
     }
 
@@ -75,7 +82,7 @@ struct TripListView: View {
                                 .textCase(.uppercase)
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
                                 ForEach(trips) { e in
-                                    Button { open = e.ref } label: { TripCard(trip: e.summary, source: e.source) }
+                                    Button { tapped(e) } label: { TripCard(trip: e.summary, source: e.source) }
                                         .buttonStyle(.plain)
                                         .contextMenu { menu(for: e) }
                                 }
@@ -132,10 +139,14 @@ struct TripListView: View {
             case .settings: SettingsSheet()
             case .paste: PasteTripSheet()
             case .server: ServerSheet()
-            case .shareCopy(let id):
-                if let saved = model.localTrips.first(where: { $0.id == id }) { ShareCopySheet(state: saved.state) }
+            case .export(let id):
+                if let saved = model.localTrips.first(where: { $0.id == id }) { ExportSheet(state: saved.state) }
             case .publish(let id):
                 PublishSheet(tripId: id) { slug in present(.server(slug)) }
+            case .computer(let id):
+                if let store = model.store(for: .local(id)) { LinkSheet(store: store) }
+            case .versions(let id):
+                VersionsSheet(id: id)
             case .result(let r):
                 ImportResultSheet(result: r) { present(.local(r.tripId)) }
             }
@@ -153,6 +164,16 @@ struct TripListView: View {
                 try? await Task.sleep(for: .milliseconds(550))
                 sheet = .result(r)
             }
+        }
+        .onChange(of: open) { model.onScreen = open }
+        .onChange(of: sheet == nil && open == nil) { _, idle in
+            if idle { model.matchCopies(); askWhichVersion() }
+        }
+        .onChange(of: model.twoVersions.map(\.id)) { askWhichVersion() }
+        .onChange(of: model.notice, initial: true) {
+            guard let n = model.notice else { return }
+            model.notice = nil
+            show(n)
         }
         .onChange(of: model.openRequest) {
             guard let r = model.openRequest else { return }
@@ -182,7 +203,26 @@ struct TripListView: View {
         open = nil
         Task {
             if wait { try? await Task.sleep(for: .milliseconds(550)) }
-            open = ref
+            open = model.current(ref)
+        }
+    }
+
+    private func version(of e: Entry) -> TwoVersions? {
+        guard e.source == .two, case .server(let slug) = e.ref else { return nil }
+        return model.twoVersions.first { $0.slug == slug }
+    }
+
+    private func tapped(_ e: Entry) {
+        if let v = version(of: e) { sheet = .versions(v.id) } else { open = e.ref }
+    }
+
+    /// Asks once by itself, when nothing else is in front; after that the card keeps asking.
+    private func askWhichVersion() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(550))
+            guard sheet == nil, open == nil, !importing, let v = model.twoVersions.first(where: { !asked.contains($0.id) }) else { return }
+            asked.insert(v.id)
+            sheet = .versions(v.id)
         }
     }
 
@@ -198,11 +238,25 @@ struct TripListView: View {
     }
 
     @ViewBuilder private func menu(for e: Entry) -> some View {
-        if case .local(let id) = e.ref {
-            Button { sheet = .shareCopy(id) } label: { Label("Send a copy…", systemImage: "square.and.arrow.up") }
+        if let v = version(of: e) {
+            Button { sheet = .versions(v.id) } label: { Label("Choose a version…", systemImage: "arrow.triangle.branch") }
+            Divider()
+            Button { open = .local(v.id) } label: { Label("Open this phone's", systemImage: "iphone") }
+            Button { open = e.ref } label: { Label("Open the one on \(model.server?.host ?? "the server")", systemImage: "person.2.wave.2") }
+        } else if case .local(let id) = e.ref {
+            Button { sheet = .computer(id) } label: { Label("Edit on a computer…", systemImage: "laptopcomputer") }
+            Button { sheet = .export(id) } label: { Label("Export…", systemImage: "square.and.arrow.up") }
             Button { sheet = .publish(id) } label: { Label("Share live…", systemImage: "person.2.wave.2") }
+            if model.keptApart.contains(id) {
+                Button {
+                    model.compareAgain(id)
+                    if model.twoVersions.contains(where: { $0.id == id }) { sheet = .versions(id) }
+                } label: { Label("Same trip as on \(model.server?.host ?? "the server")…", systemImage: "arrow.triangle.merge") }
+            }
             Divider()
             Button(role: .destructive) { deleting = id } label: { Label("Delete…", systemImage: "trash") }
+        } else if case .server(let slug) = e.ref {
+            Button { model.copyToPhone(slug) } label: { Label("Make a copy on this phone", systemImage: "iphone") }
         }
     }
 
@@ -213,7 +267,7 @@ struct TripListView: View {
             Text("Start one here, or let Claude plan it: copy the instructions for Claude, paste them into Claude with your ideas, then paste its answer here. Trips stay on this phone.")
         } actions: {
             Button("New trip") { sheet = .newTrip }
-                .buttonStyle(.borderedProminent)
+                .prominentButton()
             Button("Paste a trip") { sheet = .paste }
             Button("Copy instructions for Claude") { copyGuide() }
             Button("Add the sample trip") { model.addSample() }
@@ -224,14 +278,19 @@ struct TripListView: View {
     @ViewBuilder private var serverStatus: some View {
         if model.serverPhase == .signIn, let host = model.server?.host {
             HStack {
-                Label("Sign in to \(host) to see trips shared with you.", systemImage: "person.crop.circle.badge.exclamationmark")
+                Label(model.savedServerTrips == 0
+                    ? "Sign in to \(host) to see trips shared with you."
+                    : "Sign in to \(host) again to send and get changes. Its trips are saved on this phone.", systemImage: "person.crop.circle.badge.exclamationmark")
                     .font(.footnote)
                 Spacer()
                 Button("Sign in") { sheet = .server }
                     .font(.footnote.weight(.semibold))
             }
-        } else if let error = model.error, model.serverReady {
-            Label(error, systemImage: "wifi.exclamationmark")
+        } else if model.error != nil, model.serverReady, let host = model.server?.host {
+            Label("Can't reach \(host). " + (model.unsaved == 0
+                ? "Its trips are saved on this phone; what you change is sent when it's back."
+                : "\(model.unsaved) of its trips \(model.unsaved == 1 ? "isn't" : "aren't") saved on this phone yet."),
+                  systemImage: "wifi.exclamationmark")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -252,7 +311,9 @@ struct TripListView: View {
 
     private var greeting: String {
         let h = Calendar.current.component(.hour, from: Date())
-        return h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
+        let hello = h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
+        let name = myName.trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? hello : "\(hello), \(name)"
     }
 }
 
@@ -268,6 +329,8 @@ struct TripCard: View {
     enum Source: Equatable {
         case phone
         case server(String)
+        /// On both, not matching.
+        case two
     }
 
     let trip: TripSummary
@@ -295,6 +358,7 @@ struct TripCard: View {
                 switch source {
                 case .phone: Label("On this phone", systemImage: "iphone")
                 case .server(let host): Label(host, systemImage: "person.2.wave.2").lineLimit(1)
+                case .two: Label("Two versions", systemImage: "arrow.triangle.branch").foregroundStyle(.orange)
                 }
             }
             .font(.subheadline)
@@ -459,6 +523,7 @@ struct SettingsSheet: View {
     @AppStorage("theme") private var theme = "system"
     @AppStorage(AppModel.myNameKey) private var myName = ""
     @State private var connecting = false
+    @State private var leaving: LeaveServer?
 
     var body: some View {
         NavigationStack {
@@ -469,7 +534,7 @@ struct SettingsSheet: View {
                 } header: {
                     Text("You")
                 } footer: {
-                    Text("When you add a trip from a file, Hermes uses this to find you on it.")
+                    Text("Hermes greets you with this, and uses it to find you on a trip you add from a file.")
                 }
                 Section {
                     Picker("Theme", selection: Binding(get: { theme }, set: { model.setPref("theme", $0) })) {
@@ -492,6 +557,7 @@ struct SettingsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .sheet(isPresented: $connecting) { ServerSheet() }
+            .leaveServerDialog($leaving)
         }
     }
 
@@ -503,18 +569,18 @@ struct SettingsSheet: View {
             case .signIn:
                 LabeledContent("Server", value: model.server?.host ?? "–")
                 Button("Sign in…") { connecting = true }
-                Button("Forget this server", role: .destructive) { model.forgetServer() }
+                Button("Forget this server", role: .destructive) { leaving = .forget }
             case .ready:
                 LabeledContent("Email", value: model.me?.email ?? "–")
                 LabeledContent("Server", value: model.server?.host ?? "–")
                 if model.me?.owner == true { LabeledContent("Role", value: "Site owner") }
-                Button("Sign out", role: .destructive) { model.signOut() }
-                Button("Forget this server", role: .destructive) { model.forgetServer() }
+                Button("Sign out", role: .destructive) { leaving = .signOut }
+                Button("Forget this server", role: .destructive) { leaving = .forget }
             }
         } header: {
             Text("Sharing live (optional)")
         } footer: {
-            Text("A Hermes server lets the people on a trip see it and every change live. Without one, your trips stay on this phone and you can send copies.")
+            Text("A Hermes server lets the people on a trip see it and every change live. Its trips are saved on this phone too, so they're here when the server isn't. Without one, your trips stay on this phone and you can send copies.")
         }
     }
 }
