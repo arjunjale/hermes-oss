@@ -33,16 +33,8 @@ struct ComposerView: View {
     @State private var travelers: Set<String> = []
     @State private var lockTime = true
 
-    // Flights and trains: where from and to, each end in its own time zone.
-    @State private var fromName = ""
-    @State private var toName = ""
-    @State private var fromDate = ""
-    @State private var toDate = ""
-    @State private var fromMin = 9 * 60
-    @State private var toMin = 11 * 60
-    @State private var fromTz = ""
-    @State private var toTz = ""
-    @State private var number = ""
+    /// Flights and trains: every leg, each end in its own time zone.
+    @State private var segs: [Seg] = []
     /// Seat, gate, room, PIN…: private like the confirmation code. Filled in from a pasted confirmation.
     @State private var details: [String: String] = [:]
 
@@ -88,11 +80,12 @@ struct ComposerView: View {
                     }
                 }
 
-                Section {
-                    Picker("Category", selection: $kind) {
-                        ForEach(Kind.ordered, id: \.self) { Label($0.label, systemImage: $0.symbol).tag($0) }
-                    }
-                    if !isJourney {
+                // A flight or train is always Transit, and its legs say when.
+                if !isJourney {
+                    Section {
+                        Picker("Category", selection: $kind) {
+                            ForEach(Kind.ordered, id: \.self) { Label($0.label, systemImage: $0.symbol).tag($0) }
+                        }
                         Picker("Day", selection: $day) {
                             Text("Unplanned").tag("")
                             ForEach(days, id: \.self) { Text(Fmt.day($0)).tag($0) }
@@ -105,9 +98,9 @@ struct ComposerView: View {
                                 ForEach(PlanDetailView.durations(including: durationMin), id: \.self) { Text(Fmt.duration($0)).tag($0) }
                             }
                         }
+                    } footer: {
+                        if day.isEmpty { Text("Without a day and time it goes to Unplanned, where everyone can vote on it.") }
                     }
-                } footer: {
-                    if day.isEmpty && !isJourney { Text("Without a day and time it goes to Unplanned, where everyone can vote on it.") }
                 }
 
                 if !isJourney {
@@ -130,7 +123,7 @@ struct ComposerView: View {
                     if hasBooking { bookingFields }
                 }
 
-                if isJourney { journeyFields }
+                if isJourney { JourneyFields(segs: $segs, train: bookingType == .train) }
 
                 Section {
                     TextField("Link", text: $link).keyboardType(.URL).textInputAutocapitalization(.never)
@@ -180,17 +173,7 @@ struct ComposerView: View {
             .font(.body.monospaced())
         VStack(alignment: .leading, spacing: 8) {
             Text("Who's on it").font(.subheadline)
-            HStack {
-                ForEach(store.state.members) { m in
-                    let on = travelers.contains(m.id)
-                    Button {
-                        if on { travelers.remove(m.id) } else { travelers.insert(m.id) }
-                    } label: {
-                        Avatar(member: m, size: 30).opacity(on ? 1 : 0.3)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
+            TravelerPicker(store: store, travelers: $travelers)
             Text("Only they will see the confirmation code.").font(.caption).foregroundStyle(.secondary)
         }
         ForEach(details.keys.sorted(), id: \.self) { key in
@@ -200,31 +183,6 @@ struct ComposerView: View {
         if !isJourney && !day.isEmpty {
             Toggle("Lock the time", isOn: $lockTime).tint(.switchOn)
         }
-    }
-
-    @ViewBuilder
-    private var journeyFields: some View {
-        Section("From") {
-            TextField("Airport or station", text: $fromName)
-            Picker("Date", selection: $fromDate) { ForEach(journeyDays, id: \.self) { Text(Fmt.day($0)).tag($0) } }
-            DatePicker("Departs", selection: Binding(get: { PlanDetailView.date(minutes: fromMin) }, set: { fromMin = PlanDetailView.minutes($0) }),
-                       displayedComponents: .hourAndMinute)
-            ZonePicker(title: "Local time in", zone: $fromTz)
-            TextField(bookingType == .flight ? "Flight number" : "Train number", text: $number)
-        }
-        Section("To") {
-            TextField("Airport or station", text: $toName)
-            Picker("Date", selection: $toDate) { ForEach(journeyDays, id: \.self) { Text(Fmt.day($0)).tag($0) } }
-            DatePicker("Arrives", selection: Binding(get: { PlanDetailView.date(minutes: toMin) }, set: { toMin = PlanDetailView.minutes($0) }),
-                       displayedComponents: .hourAndMinute)
-            ZonePicker(title: "Local time in", zone: $toTz)
-        }
-    }
-
-    /// Journeys can start before the trip and end after it (the flight there and back).
-    private var journeyDays: [String] {
-        guard let first = days.first, let last = days.last else { return [] }
-        return Fmt.days(from: Fmt.addDays(first, -3), to: Fmt.addDays(last, 3))
     }
 
     // MARK: Paste and AI
@@ -288,16 +246,7 @@ struct ComposerView: View {
         }
         if isJourney {
             kind = .transit
-            let seg = d["segments"]?.array?.first?.object
-            fromName = seg?["from"]?.string ?? s("from") ?? ""
-            toName = seg?["to"]?.string ?? s("to") ?? s("place") ?? ""
-            number = seg?["number"]?.string ?? ""
-            fromDate = seg?["startDate"]?.string ?? s("startDate") ?? fromDate
-            toDate = seg?["endDate"]?.string ?? s("endDate") ?? fromDate
-            fromMin = mins(seg?["startTime"]?.string ?? s("startTime")) ?? fromMin
-            toMin = mins(seg?["endTime"]?.string ?? s("endTime")) ?? toMin
-            fromTz = seg?["startTz"]?.string ?? s("startTz") ?? fromTz
-            toTz = seg?["endTz"]?.string ?? s("endTz") ?? toTz
+            segs = legs(from: d)
         } else {
             if let date = s("startDate"), days.contains(date) { day = date }
             if let st = mins(s("startTime")) {
@@ -314,6 +263,23 @@ struct ComposerView: View {
             cost = String(c)
             currency = cur
         }
+    }
+
+    /// The legs the AI read, or one made of the draft's own start and end.
+    private func legs(from d: JSONObject) -> [Seg] {
+        func s(_ o: JSONObject, _ k: String) -> String? { o[k]?.string.flatMap { $0.isEmpty ? nil : $0 } }
+        func seg(_ o: JSONObject, from: String?, to: String?) -> Seg {
+            var out = segs.first ?? newSeg(store.state.trip.tz)
+            let a = from.map { airport(named: $0)?.label ?? $0 } ?? "", b = to.map { airport(named: $0)?.label ?? $0 } ?? ""
+            let day = s(o, "startDate") ?? out.from.date
+            out.id = nextSegID()
+            out.number = s(o, "number") ?? ""
+            out.from = End(name: a, tz: s(o, "startTz") ?? airport(named: a)?.tz ?? out.from.tz, date: day, min: s(o, "startTime").flatMap(parseTime))
+            out.to = End(name: b, tz: s(o, "endTz") ?? airport(named: b)?.tz ?? out.to.tz, date: s(o, "endDate") ?? day, min: s(o, "endTime").flatMap(parseTime))
+            return out
+        }
+        let read = (d["segments"]?.array ?? []).compactMap(\.object)
+        return read.isEmpty ? [seg(d, from: s(d, "from"), to: s(d, "to") ?? s(d, "place"))] : read.map { seg($0, from: s($0, "from"), to: s($0, "to")) }
     }
 
     // MARK: Place search
@@ -362,11 +328,10 @@ struct ComposerView: View {
         if let s = seed.startMin { startMin = s }
         if let d = seed.durationMin { durationMin = d }
         currency = store.state.trip.settings?["currency"]?.string ?? "USD"
-        let tz = zoneOf(store.state, day: day.isEmpty ? store.state.trip.startDate : day)
-        fromTz = tz
-        toTz = tz
-        fromDate = day.isEmpty ? store.state.trip.startDate : day
-        toDate = fromDate
+        var seg = newSeg(zoneOf(store.state, day: day.isEmpty ? store.state.trip.startDate : day))
+        seg.from.date = day.isEmpty ? store.state.trip.startDate : day
+        seg.to.date = seg.from.date
+        segs = [seg]
         if !store.memberId.isEmpty { travelers = [store.memberId] }
         titleFocused = true
     }
@@ -374,41 +339,28 @@ struct ComposerView: View {
     private func save() {
         let me = store.memberId
         let name = title.trimmingCharacters(in: .whitespaces)
+        let amount = CostField.amount(cost)
+        if isJourney {
+            let b = Booking(id: newID("b"), type: bookingType, title: "", provider: provider.trimmingCharacters(in: .whitespaces),
+                            confirmation: confirmation.trimmingCharacters(in: .whitespaces), startDate: "", startTz: "", endDate: "", endTz: "",
+                            costCents: amount.map { toStored($0, currency) }, currency: amount == nil ? nil : currency,
+                            travelers: store.state.members.map(\.id).filter { travelers.contains($0) }, details: details.isEmpty ? nil : details)
+            var j = journey(b, segs: segs, name: name, in: store.state, me: me, newID: newID, orderKey: newOrderKey())
+            j.item.notes = notes.isEmpty ? nil : notes
+            j.item.link = link.isEmpty ? nil : link
+            store.dispatch(.saveJourneys([j]))
+            onAdded(j.item.id)
+            dismiss()
+            return
+        }
+
         let places = Array(store.state.places.values)
-        var itemDay: String? = day.isEmpty ? nil : day
-        var itemStart: Int? = day.isEmpty ? nil : startMin
-        var dur = durationMin
-        var itemTitle = name
+        let itemDay: String? = day.isEmpty ? nil : day
+        let itemStart: Int? = day.isEmpty ? nil : startMin
         var newPlace: Place?
         var placeId: String?
-        var role: ItemRole?
-
         let loc = location.trimmingCharacters(in: .whitespaces)
-        if isJourney {
-            let seg = Seg(id: 0, number: number,
-                          from: End(name: fromName, tz: fromTz, date: fromDate, min: fromMin),
-                          to: End(name: toName, tz: toTz, date: toDate, min: toMin))
-            if let slot = placeJourney([seg], store.state, days: days, viewer: me) {
-                itemDay = slot.day
-                itemStart = slot.start
-                dur = slot.dur
-                role = slot.how
-                let a = shortName(fromName), b = shortName(toName)
-                switch slot.how {
-                case .ride: if !a.isEmpty && !b.isEmpty { itemTitle = "\(name) · \(a) to \(b)" }
-                case .lands: if !b.isEmpty { itemTitle = "\(name) lands at \(b)" }
-                case .departs: if !a.isEmpty { itemTitle = "\(name) departs \(a)" }
-                }
-            } else {
-                itemDay = nil
-                itemStart = nil
-            }
-            let end = toName.trimmingCharacters(in: .whitespaces)
-            if !end.isEmpty {
-                if let known = places.first(where: { $0.name.lowercased() == end.lowercased() }) { placeId = known.id }
-                else { newPlace = Place(id: newID("p"), name: end, city: "Anywhere", tz: toTz); placeId = newPlace!.id }
-            }
-        } else if let picked, loc.lowercased() == picked.name.lowercased() {
+        if let picked, loc.lowercased() == picked.name.lowercased() {
             if let known = places.first(where: { $0.gid != nil && $0.gid == picked.gid }) {
                 placeId = known.id
             } else {
@@ -424,46 +376,31 @@ struct ComposerView: View {
 
         var booking: Booking?
         if hasBooking {
-            let bTz = isJourney ? fromTz : zoneOf(store.state, day: itemDay ?? store.state.trip.startDate)
+            let on = itemDay ?? store.state.trip.startDate
+            let tz = zoneOf(store.state, day: on)
             booking = Booking(
-                id: newID("b"), type: bookingType,
-                title: isJourney && !fromName.isEmpty && !toName.isEmpty ? "\(name) · \(shortName(fromName)) to \(shortName(toName))" : name,
+                id: newID("b"), type: bookingType, title: name,
                 provider: provider.trimmingCharacters(in: .whitespaces),
                 confirmation: confirmation.trimmingCharacters(in: .whitespaces),
-                startDate: isJourney ? fromDate : (itemDay ?? store.state.trip.startDate),
-                startTime: isJourney ? Fmt.time(fromMin, twelveHour: false) : itemStart.map { Fmt.time($0, twelveHour: false) },
-                startTz: bTz,
-                endDate: isJourney ? toDate : (itemDay ?? store.state.trip.startDate),
-                endTime: isJourney ? Fmt.time(toMin, twelveHour: false) : itemStart.map { Fmt.time($0 + dur, twelveHour: false) },
-                endTz: isJourney ? toTz : bTz,
+                startDate: on, startTime: itemStart.map { Fmt.time($0, twelveHour: false) }, startTz: tz,
+                endDate: on, endTime: itemStart.map { Fmt.time($0 + durationMin, twelveHour: false) }, endTz: tz,
                 city: city.isEmpty ? nil : city, placeId: placeId,
+                costCents: amount.map { toStored($0, currency) }, currency: amount == nil ? nil : currency,
                 travelers: store.state.members.map(\.id).filter { travelers.contains($0) },
-                details: details.isEmpty ? nil : details,
-                segments: isJourney && !number.isEmpty
-                    ? [Segment(number: number, from: fromName, to: toName, depDate: fromDate, depTime: Fmt.time(fromMin, twelveHour: false),
-                               fromTz: fromTz, arrDate: toDate, arrTime: Fmt.time(toMin, twelveHour: false), toTz: toTz)]
-                    : nil
-            )
+                details: details.isEmpty ? nil : details)
         }
 
-        let amount = Double(cost.replacingOccurrences(of: ",", with: "."))
         let item = Item(
-            id: newID("i"), kind: isJourney ? .transit : kind, title: itemTitle,
-            notes: notes.isEmpty ? nil : notes, day: itemDay, startMin: itemStart, durationMin: dur,
+            id: newID("i"), kind: kind, title: name,
+            notes: notes.isEmpty ? nil : notes, day: itemDay, startMin: itemStart, durationMin: durationMin,
             orderKey: newOrderKey(), placeId: placeId, bookingId: booking?.id,
-            locked: booking != nil && itemDay != nil && (isJourney || lockTime),
+            locked: booking != nil && itemDay != nil && lockTime,
             status: booking != nil ? .booked : (itemDay == nil ? .idea : .planned),
             city: city.isEmpty ? nil : city, votes: [], createdBy: me,
             link: link.isEmpty ? nil : link,
             costCents: booking == nil ? amount.map { toStored($0, currency) } : nil,
-            currency: booking == nil && amount != nil ? currency : nil,
-            role: role
+            currency: booking == nil && amount != nil ? currency : nil
         )
-        if var b = booking, let amount {
-            b.costCents = toStored(amount, currency)
-            b.currency = currency
-            booking = b
-        }
         store.dispatch(.add(item: item, place: newPlace, booking: booking))
         onAdded(item.id)
         dismiss()

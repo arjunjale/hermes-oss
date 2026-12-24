@@ -21,13 +21,15 @@ struct PlanDetailView: View {
             content(item)
         } else {
             ContentUnavailableView("This plan was deleted", systemImage: "trash")
-                .onAppear { if ui.selected == itemId { ui.selected = nil } }
+                .onAppear { if ui.selected == itemId { ui.select(nil) } }
         }
     }
 
     private func content(_ item: Item) -> some View {
         let booking = item.bookingId.flatMap { store.state.bookings[$0] }
         let place = item.placeId.flatMap { store.state.places[$0] }
+        // A flight or train is its booking: that comes first, and "Transit" says nothing it doesn't.
+        let ride = booking?.type == .flight || booking?.type == .train
         return Form {
             Section {
                 HStack(spacing: 12) {
@@ -36,7 +38,7 @@ struct PlanDetailView: View {
                         .font(.title3.weight(.semibold))
                         .disabled(!canEdit)
                 }
-                if canEdit {
+                if canEdit && !ride {
                     Picker("Category", selection: Binding(get: { item.kind }, set: { k in store.dispatch(.update(id: itemId) { $0.kind = k }) })) {
                         ForEach(Kind.ordered, id: \.self) { Label($0.label, systemImage: $0.symbol).tag($0) }
                     }
@@ -44,11 +46,13 @@ struct PlanDetailView: View {
             }
             .listRowBackground(item.kind == .note ? nil : item.kind.color.opacity(0.12))
 
+            if let booking, ride { BookingSection(store: store, booking: booking) }
+
             whenSection(item)
 
             if let place { placeSection(place, item: item) }
 
-            if let booking { BookingSection(store: store, booking: booking) }
+            if let booking { if !ride { BookingSection(store: store, booking: booking) } }
             else if canEdit && item.kind != .note {
                 Section {
                     Button { addBooking(item) } label: { Label("Add booking details", systemImage: "ticket") }
@@ -94,7 +98,7 @@ struct PlanDetailView: View {
                 }
             }
         }
-        .navigationTitle(item.kind.label)
+        .navigationTitle(ride ? booking?.type.label ?? "" : item.kind.label)
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Delete “\(item.title)”?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
@@ -364,13 +368,24 @@ struct BookingSection: View {
     let booking: Booking
 
     @Environment(\.timeFormat24) private var h24
+    @State private var editing: FlightTarget?
 
     private var mine: Bool { booking.travelers.isEmpty || booking.travelers.contains(store.memberId) }
     private var canEdit: Bool { store.can.edit && store.can.editBookings && mine }
+    private var ride: Bool { booking.type == .flight || booking.type == .train }
 
     var body: some View {
         Section {
-            LabeledContent("Type") { Label(booking.type.label, systemImage: booking.type.symbol) }
+            if ride {
+                ForEach(journeyLegs(booking)) { leg($0) }
+                if canEdit {
+                    // The form comes up from here: on the closed phone this is in a sheet already.
+                    Button { editing = .edit(booking.id) } label: { Label("Edit \(booking.type == .train ? "train" : "flight")…", systemImage: "pencil") }
+                        .sheet(item: $editing) { FlightEditor(store: store, target: $0) }
+                }
+            } else {
+                LabeledContent("Type") { Label(booking.type.label, systemImage: booking.type.symbol) }
+            }
             if canEdit {
                 TextField("Provider", text: bind("provider", \.provider))
             } else if !booking.provider.isEmpty {
@@ -395,14 +410,6 @@ struct BookingSection: View {
             ForEach(Array((booking.details ?? [:]).sorted { $0.key < $1.key }), id: \.key) { k, v in
                 LabeledContent(k, value: v)
             }
-            ForEach(Array((booking.segments ?? []).enumerated()), id: \.offset) { _, s in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text([s.number, "\(s.from) → \(s.to)"].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline.weight(.medium))
-                    Text("\(Fmt.day(s.depDate)) \(s.depTime) \(Fmt.zoneCity(s.fromTz)) → \(Fmt.day(s.arrDate)) \(s.arrTime) \(Fmt.zoneCity(s.toTz))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
             if let c = booking.cancelBy, !c.isEmpty {
                 LabeledContent("Free cancellation until", value: Fmt.day(String(c.prefix(10))))
             }
@@ -422,6 +429,19 @@ struct BookingSection: View {
             if booking.isPrivate == true && !mine {
                 Text("Only the people on this booking see its code and details.")
             }
+        }
+    }
+
+    /// "NH 7 · SFO → HND" over "Fri, Mar 19, 11:05 AM → Sat, Mar 20, 3 PM", each end in its own time.
+    private func leg(_ s: Seg) -> some View {
+        func end(_ e: End, day: Bool) -> String {
+            [day ? Fmt.day(e.date) : nil, e.min.map { Fmt.time($0, twelveHour: !h24) }].compactMap { $0 }.joined(separator: ", ")
+        }
+        let route = [s.from.name, s.to.name].map(shortName).filter { !$0.isEmpty }.joined(separator: " → ")
+        let times = [end(s.from, day: true), s.to.min == nil ? "" : end(s.to, day: s.to.date != s.from.date)].filter { !$0.isEmpty }
+        return VStack(alignment: .leading, spacing: 2) {
+            Text([s.number, route].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline.weight(.medium))
+            Text(times.joined(separator: " → ")).font(.caption).foregroundStyle(.secondary)
         }
     }
 

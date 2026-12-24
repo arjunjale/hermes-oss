@@ -38,6 +38,8 @@ struct ItineraryList: View {
     }
 
     var body: some View {
+        let zones = TripZones(store.state, viewer: store.memberId)
+        let free = store.can.editBookings && store.can.edit ? freeNights(store.state, viewer: store.memberId) : []
         let list = ScrollViewReader { proxy in
             List(selection: Binding(get: { compact ? nil : ui.selected }, set: { ui.select($0) })) {
                 if onlyDay == nil {
@@ -55,7 +57,7 @@ struct ItineraryList: View {
                     }
                 }
                 ForEach(days, id: \.self) { day in
-                    daySection(day).id(day)
+                    daySection(day, legs: legsToShow(zones, day: day), free: free.first { $0.from == day || onlyDay != nil && $0.from <= day && day < $0.to }).id(day)
                 }
             }
             .listStyle(.insetGrouped)
@@ -110,9 +112,11 @@ struct ItineraryList: View {
 
     // MARK: Days
 
-    private func daySection(_ day: String) -> some View {
+    /// `free`: the nights from here on with nowhere to stay.
+    private func daySection(_ day: String, legs: [Piece], free: FreeNights?) -> some View {
         let model = dayModel(store.state, day: day)
         let items = model.placed.map(\.item)
+        let rows = dayRows(items, legs)
         let gaps = Dictionary(model.gaps.map { ($0.toId, $0) }, uniquingKeysWith: { a, _ in a })
         let index = (Fmt.days(from: store.state.trip.startDate, to: store.state.trip.endDate).firstIndex(of: day) ?? 0) + 1
         return Section {
@@ -123,31 +127,44 @@ struct ItineraryList: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            if items.isEmpty {
+            if let free {
+                Button { ui.stay = .new(day) } label: {
+                    Label(onlyDay != nil || free.count == 1 ? "Add a hotel" : "Add a hotel for \(free.count) nights", systemImage: "plus")
+                        .font(.footnote)
+                }
+            }
+            if rows.isEmpty {
                 Text("Nothing planned")
                     .font(.footnote)
                     .foregroundStyle(.tertiary)
                     .onTapGesture(count: 2) { if store.can.edit { ui.composer = ComposerSeed(day: day, startMin: 10 * 60, durationMin: 60) } }
             }
-            ForEach(items) { item in
-                VStack(alignment: .leading, spacing: 6) {
-                    if let gap = gaps[item.id], gap.warn || gap.travel != nil {
-                        GapRow(gap: gap, h24: h24)
-                            .onTapGesture { ui.leg = LegTarget(from: gap.fromId, to: gap.toId) }
-                    }
-                    PlanRow(store: store, item: item, conflict: model.conflicts.contains(item.id))
+            ForEach(rows) { r in
+                if let leg = r.leg {
+                    LegRow(store: store, leg: leg)
                         .contentShape(Rectangle())
-                        .onTapGesture { open(item) }
+                        .onTapGesture { if let item = leg.itemId.flatMap({ store.state.items[$0] }) { open(item) } }
                 }
-                .tag(item.id)
-                .swipeActions(edge: .trailing, allowsFullSwipe: false) { deleteAction(item) }
-                .swipeActions(edge: .leading) {
-                    if store.can.edit && !item.locked {
-                        Button { unplan(item, store: store) } label: { Label("Unplan", systemImage: "tray.and.arrow.down") }
-                            .tint(.gray)
+                if let item = r.item {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let gap = gaps[item.id], gap.warn || gap.travel != nil {
+                            GapRow(gap: gap, h24: h24)
+                                .onTapGesture { ui.leg = LegTarget(from: gap.fromId, to: gap.toId) }
+                        }
+                        PlanRow(store: store, item: item, conflict: model.conflicts.contains(item.id))
+                            .contentShape(Rectangle())
+                            .onTapGesture { open(item) }
                     }
+                    .tag(item.id)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) { deleteAction(item) }
+                    .swipeActions(edge: .leading) {
+                        if store.can.edit && !item.locked {
+                            Button { unplan(item, store: store) } label: { Label("Unplan", systemImage: "tray.and.arrow.down") }
+                                .tint(.gray)
+                        }
+                    }
+                    .contextMenu { BlockMenu(store: store, ui: ui, item: item) }
                 }
-                .contextMenu { BlockMenu(store: store, ui: ui, item: item) }
             }
         } header: {
             HStack(alignment: .firstTextBaseline) {
@@ -183,6 +200,57 @@ struct ItineraryList: View {
     private func open(_ item: Item) {
         if let d = item.day { ui.focusDay = d }
         ui.select(item.id, sheet: compact && onlyDay == nil)
+    }
+}
+
+/// A day's plans with the flights that leave that day, in order.
+struct DayRow: Identifiable {
+    var item: Item?
+    var leg: Piece?
+    var id: String { item?.id ?? "leg:\(leg?.bookingId ?? ""):\(leg?.start ?? 0)" }
+    var start: Int { item?.startMin ?? leg?.start ?? 0 }
+}
+
+func dayRows(_ items: [Item], _ legs: [Piece]) -> [DayRow] {
+    var out = items.map { DayRow(item: $0) }
+    for leg in legs {
+        out.insert(DayRow(leg: leg), at: out.firstIndex { $0.start > leg.start } ?? out.count)
+    }
+    return out
+}
+
+/// A flight or train on the day it leaves: "NH 7, SFO 11:05 AM → HND 3:20 PM".
+struct LegRow: View {
+    let store: TripStore
+    let leg: Piece
+
+    @Environment(\.timeFormat24) private var h24
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(Fmt.time(leg.start, twelveHour: !h24)).font(.footnote.monospacedDigit().weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text(Fmt.duration((leg.arrMs - leg.depMs) / 60_000)).font(.caption2).foregroundStyle(.secondary)
+            }
+            .frame(width: h24 ? 44 : 58, alignment: .trailing)
+            KindBadge(kind: .transit, symbol: store.state.bookings[leg.bookingId]?.type.symbol ?? "airplane", size: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(leg.number).font(.subheadline.weight(.medium))
+                Text(leg.route(twelveHour: !h24)).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension Piece {
+    /// "SFO 11:05 AM → HND 3:20 PM (Sat)": each end in its own time.
+    func route(twelveHour: Bool) -> String {
+        let a = msToZoned(depMs, fromTz), b = msToZoned(arrMs, toTz)
+        func end(_ name: String, _ min: Int) -> String { [shortName(name), Fmt.time(min, twelveHour: twelveHour)].filter { !$0.isEmpty }.joined(separator: " ") }
+        return "\(end(from, a.min)) → \(end(to, b.min))\(a.date == b.date ? "" : " (\(Fmt.weekday(b.date)))")"
     }
 }
 
@@ -248,8 +316,9 @@ struct IdeaRow: View {
 
     var body: some View {
         let mine = item.votes.contains(store.memberId)
+        let booking = item.bookingId.flatMap { store.state.bookings[$0] }
         HStack(spacing: 10) {
-            KindBadge(kind: item.kind, size: 26)
+            KindBadge(kind: item.kind, symbol: symbolFor(item, booking: booking), size: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title).font(.subheadline.weight(.medium)).lineLimit(2)
                 if let p = item.placeId.flatMap({ store.state.places[$0] }) {

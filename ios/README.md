@@ -106,12 +106,18 @@ other people's codes. What you may not change on the server stays as it is there
   - Booked plans stay put until you unlock them.
   - Swipe sideways for other days, pinch to zoom, and tap a date to see that day alone.
   - Tap a hotel above the days to edit it, or **+ Hotel** on a night that has none.
+  - A flight is drawn on the day it leaves, and its card marks where it lands. Each end is in its own local time.
   - Drag ideas from the Unplanned list onto the calendar.
   - Moves, resizes and deletes offer Undo.
   - It shows travel time between plans, connections that are too tight, overlaps, and the hotel for each night.
 - **Plans**: edit the title, category, day, time, length, place (with a map and opening hours), booking, notes, link, cost, votes and files (photos and documents, opened with Quick Look).
 - **Bookings** keep their confirmation codes private. The server only sends a code to the people on that booking.
 - **Getting there**: set the travel between two plans by hand, or (on a server with AI) ask the trip's AI.
+- **Adding hotels and flights**: **+** offers **Plan**, **Hotel** and **Flight**, and the list has an **Add a hotel for 3 nights** row wherever nights have no hotel.
+  - **Hotel**: type a name and pick it from Apple Maps, which fills in the address and city. The dates start on the nights that have no hotel. Maps gets what you type and roughly where the trip is that night, to rank what's nearby.
+  - **Flight**: type the number, the airports (a code or a city) and the times. The app knows about 450 airports and their time zones, so this works with no connection; others come from Apple Maps. It works out the arrival date and the airline, and offers the flight back.
+  - **Paste a confirmation**: copy the email, tap **Paste**, and the form fills in. It's read on the phone by plain rules, not AI, so check it against the email. Emails vary, and it leaves blank what it can't tell.
+  - To change a flight, open it and tap **Edit flight…**. Its card moves with it.
 - **Adding plans**:
   - On a server, search for a real place; suggestions come from Google, through the server.
   - The site owner can also paste a confirmation and let the server's AI fill in the form.
@@ -146,7 +152,8 @@ ios/
   Packages/
     HermesCore/              model types and planning logic, ported from design/src (time, zones, hours,
                              money, settings, model, dayzones, journey, trips), with the web app's tests;
-                             the trip file reader and writer (TripFile), the itinerary as text (TripText)
+                             the trip file reader and writer (TripFile), the itinerary as text (TripText),
+                             flights (Flights, Airports), reading confirmations (Confirmation)
     HermesSync/              API client, event stream, TripStore (edit, undo, offline queue, live updates),
                              trips on the phone (LocalTrips), server trips saved on the phone (TripCache),
                              moving a trip to a server (Publish), editing on a computer (Link, Web)
@@ -182,6 +189,7 @@ cd Packages/HermesSync && swift test
 - A trip nobody opened is saved on the phone with its files, and edits made offline reach the server.
 - Two copies that went separate ways are settled with the phone's version, and Undo brings the server's back.
 - Edits made while a slow send is under way all arrive.
+- A flight, with its card and place, reaches other people whole, and so does changing or deleting it.
 
 They run when `HERMES_TEST_SERVER` points at a local dev server with the demo trip imported:
 

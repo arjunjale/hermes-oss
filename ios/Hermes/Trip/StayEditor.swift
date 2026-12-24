@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 import HermesCore
 import HermesSync
@@ -36,6 +37,11 @@ struct StayEditor: View {
     @State private var hasCancelBy = false
     @State private var cancelBy = ""
     @State private var placeId: String?
+    /// Hotels that match the name, and the one picked.
+    @State private var hits: [MapSearch.Hit] = []
+    @State private var picked: MapSearch.Hit?
+    /// The name came from a confirmation.
+    @State private var pasted = false
     @State private var ready = false
     @State private var confirmDelete = false
     @FocusState private var titleFocused: Bool
@@ -48,7 +54,7 @@ struct StayEditor: View {
     private var isNew: Bool { if case .new = target { true } else { false } }
     /// Only the people on a booking may see its code or change it (the server's rule too).
     private var mine: Bool { booking.map { $0.travelers.isEmpty || $0.travelers.contains(store.memberId) } ?? true }
-    private var canEdit: Bool { store.can.edit && (isNew || store.can.editBookings && mine) }
+    private var canEdit: Bool { store.can.edit && store.can.editBookings && mine }
     private var nights: Int { Fmt.daysBetween(checkIn, checkOut) }
     private var place: Place? { placeId.flatMap { store.state.places[$0] } }
 
@@ -58,6 +64,7 @@ struct StayEditor: View {
                 if !isNew && booking == nil {
                     ContentUnavailableView("This hotel was deleted", systemImage: "trash")
                 } else {
+                    if isNew { Section { PasteConfirmation(fill: fill) } }
                     fields.disabled(!canEdit)
                     if let place, !isNew { placeSection(place) }
                     if let details = booking?.details, !details.isEmpty, mine {
@@ -97,14 +104,31 @@ struct StayEditor: View {
             }
         }
         .onAppear(perform: setUp)
+        .task(id: title) { await search() }
     }
 
     @ViewBuilder private var fields: some View {
         Section {
             TextField("Hotel name", text: $title)
                 .font(.title3)
+                .autocorrectionDisabled()
                 .focused($titleFocused)
+            if titleFocused && picked == nil {
+                ForEach(hits) { h in
+                    Button { pick(h) } label: {
+                        HStack(spacing: 10) {
+                            KindBadge(kind: .stay, size: 24)
+                            VStack(alignment: .leading) {
+                                Text(h.name).foregroundStyle(Color.primary)
+                                if !h.detail.isEmpty { Text(h.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                            }
+                        }
+                    }
+                }
+            }
             TextField("City", text: $city)
+        } footer: {
+            if let a = picked?.address { Text(a) }
         }
 
         Section {
@@ -118,24 +142,11 @@ struct StayEditor: View {
         Section("Booking") {
             LabeledContent("Booked with") { TextField("Site or hotel", text: $provider) }
             if mine {
-                LabeledContent("Confirmation") {
-                    TextField("Code", text: $confirmation)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .font(.body.monospaced())
-                }
+                CodeField(code: $confirmation)
             } else {
                 LabeledContent("Confirmation") { Label("Private", systemImage: "lock.fill").foregroundStyle(.secondary) }
             }
-            if store.can.seeCosts {
-                LabeledContent("Cost") {
-                    HStack {
-                        TextField("Total", text: $cost).keyboardType(.decimalPad)
-                        Menu(currency) { ForEach(popularCurrencies, id: \.self) { c in Button(c) { currency = c } } }
-                            .fixedSize()
-                    }
-                }
-            }
+            if store.can.seeCosts { CostField(cost: $cost, currency: $currency) }
             Toggle("Free cancellation", isOn: $hasCancelBy.animation()).tint(.switchOn)
             if hasCancelBy {
                 DatePicker("Until", selection: dateBinding($cancelBy), displayedComponents: .date)
@@ -145,19 +156,7 @@ struct StayEditor: View {
         .multilineTextAlignment(.trailing)
 
         Section {
-            HStack(spacing: 10) {
-                ForEach(store.state.members) { m in
-                    let on = travelers.contains(m.id)
-                    Button {
-                        if on { travelers.remove(m.id) } else { travelers.insert(m.id) }
-                    } label: {
-                        Avatar(member: m, size: 32).opacity(on ? 1 : 0.3)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(m.name)
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }
+            TravelerPicker(store: store, travelers: $travelers)
         } header: {
             Text("Who's staying")
         } footer: {
@@ -210,6 +209,83 @@ struct StayEditor: View {
         if checkOut <= checkIn { checkIn = Fmt.addDays(checkOut, -1) }
     }
 
+    // MARK: Finding the hotel
+
+    /// Hotels by that name, near where the trip is that night.
+    private func search() async {
+        let text = title.trimmingCharacters(in: .whitespaces)
+        if let picked, picked.name != text { self.picked = nil }
+        guard titleFocused, picked == nil, text.count >= 3, text != booking?.title else { hits = []; return }
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        let found = await MapSearch.hotels(text, near: nearby)
+        guard !Task.isCancelled else { return }
+        // A pasted name that's exactly one on the map is that one.
+        if pasted {
+            pasted = false
+            if var same = found.first(where: { plain($0.name) == plain(text) }) {
+                same.name = text // the map may shout it: "HOTEL GRANVIA KYOTO"
+                return pick(same)
+            }
+        }
+        hits = found
+    }
+
+    private func plain(_ s: String) -> String {
+        s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter || $0.isNumber }
+    }
+
+    /// Somewhere the trip is around those days: a plan with a place, else another hotel.
+    private var nearby: CLLocationCoordinate2D? {
+        let s = store.state
+        let plans = s.items.values.filter { $0.day.map { $0 >= checkIn && $0 <= checkOut } == true && $0.kind != .transit }.sorted { ($0.day ?? "", $0.id) < ($1.day ?? "", $1.id) }
+        let ids = plans.compactMap(\.placeId) + hotels(s).sorted { abs(Fmt.daysBetween($0.startDate, checkIn)) < abs(Fmt.daysBetween($1.startDate, checkIn)) }.compactMap(\.placeId)
+        return ids.lazy.compactMap { s.places[$0] }.compactMap { p in
+            p.lat.flatMap { lat in p.lng.map { CLLocationCoordinate2D(latitude: lat, longitude: $0) } }
+        }.first
+    }
+
+    private func pick(_ h: MapSearch.Hit) {
+        picked = h
+        title = h.name
+        placeId = nil
+        hits = []
+        titleFocused = false
+        Task {
+            let h = await MapSearch.inEnglish(h)
+            guard picked?.id == h.id else { return }
+            picked = h
+            city = town(city: h.city, region: h.region)
+        }
+    }
+
+    /// From a confirmation someone pasted.
+    private func fill(_ text: String) -> (found: Bool, note: String) {
+        let trip = store.state.trip
+        let read = readHotel(text, trip: trip)
+        guard read.checkIn != nil || !read.name.isEmpty else {
+            return (false, readFlights(text, trip: trip).journeys.isEmpty ? "There's no hotel or dates in that. You can type them in below." : "That looks like a flight. Add it with + and Flight.")
+        }
+        if let a = read.checkIn, let b = read.checkOut {
+            checkIn = a
+            checkOut = b
+            cancelBy = Fmt.addDays(a, -1)
+            city = cityFor(store.state, day: a)
+        }
+        if !read.city.isEmpty { city = read.city }
+        if let m = read.checkInMin { checkInMin = m }
+        if let m = read.checkOutMin { checkOutMin = m }
+        if !read.confirmation.isEmpty { confirmation = read.confirmation }
+        if !read.provider.isEmpty { provider = read.provider }
+        if !read.name.isEmpty {
+            title = read.name
+            pasted = true
+            titleFocused = true // brings up the places it could be
+        }
+        let missing = [read.name.isEmpty ? "the name" : nil, read.checkIn == nil ? "the dates" : nil].compactMap { $0 }
+        return (true, missing.isEmpty ? "Filled in. Check it against your email, then tap Add." : "Filled in, except \(missing.joined(separator: " and ")).")
+    }
+
     // MARK: Loading and saving
 
     private func setUp() {
@@ -236,17 +312,11 @@ struct StayEditor: View {
             confirmation = b.confirmation
             travelers = Set(b.travelers)
             if let c = b.currency { currency = c }
-            cost = costText(b)
+            cost = CostField.text(b, currency: currency)
             hasCancelBy = b.cancelBy?.isEmpty == false
             cancelBy = b.cancelBy.map { String($0.prefix(10)) }.flatMap { $0.isEmpty ? nil : $0 } ?? Fmt.addDays(b.startDate, -1)
             placeId = b.placeId
         }
-    }
-
-    private func costText(_ b: Booking) -> String {
-        guard let c = b.costCents else { return "" }
-        let cur = b.currency ?? currency
-        return String(format: noMinor(cur) ? "%.0f" : "%.2f", fromStored(c, cur))
     }
 
     /// Until the next hotel, or the end of the trip.
@@ -258,44 +328,42 @@ struct StayEditor: View {
     private func save() {
         let name = title.trimmingCharacters(in: .whitespaces)
         let town = city.trimmingCharacters(in: .whitespaces)
-        let amount = Double(cost.replacingOccurrences(of: ",", with: "."))
-        let who = store.state.members.map(\.id).filter { travelers.contains($0) }
-        let new = (in: checkIn, out: checkOut, inTime: Fmt.time(checkInMin, twelveHour: false), outTime: Fmt.time(checkOutMin, twelveHour: false),
-                   provider: provider.trimmingCharacters(in: .whitespaces), code: confirmation.trimmingCharacters(in: .whitespaces),
-                   cancel: hasCancelBy ? cancelBy : nil, currency: currency, place: placeId)
-        if let b = booking {
-            let seesCosts = store.can.seeCosts, costChanged = cost != costText(b) || (amount != nil && currency != b.currency)
-            let hadTimes = (b.startTime != nil, b.endTime != nil)
-            store.dispatch(.updateBooking(id: b.id) { b in
-                b.title = name
-                b.city = town.isEmpty ? nil : town
-                b.startDate = new.in
-                b.endDate = new.out
-                // A hotel that had no times keeps none unless you set them.
-                if hadTimes.0 || new.inTime != "15:00" { b.startTime = new.inTime }
-                if hadTimes.1 || new.outTime != "11:00" { b.endTime = new.outTime }
-                b.provider = new.provider
-                b.confirmation = new.code
-                b.travelers = who
-                if (b.cancelBy.map { String($0.prefix(10)) }) != new.cancel { b.cancelBy = new.cancel }
-                b.placeId = new.place
-                if seesCosts && costChanged {
-                    b.costCents = amount.map { toStored($0, new.currency) }
-                    b.currency = amount == nil ? b.currency : new.currency
-                }
-            })
-        } else {
-            let known = store.state.places.values.first { $0.name.lowercased() == name.lowercased() }
-            let made = known == nil ? Place(id: newID("p"), name: name, city: town.isEmpty ? "Anywhere" : town) : nil
-            let tz = zoneOf(store.state, day: checkIn)
-            store.dispatch(.addStay(
-                Booking(id: newID("b"), type: .hotel, title: name, provider: new.provider, confirmation: new.code,
-                        startDate: new.in, startTime: new.inTime, startTz: tz, endDate: new.out, endTime: new.outTime, endTz: tz,
-                        city: town.isEmpty ? nil : town, placeId: known?.id ?? made?.id,
-                        costCents: amount.map { toStored($0, new.currency) }, currency: amount == nil ? nil : new.currency,
-                        cancelBy: new.cancel, travelers: who),
-                place: made))
+        let amount = CostField.amount(cost)
+        let old = booking
+        let found = old == nil || picked != nil ? place(name, town) : nil
+        var b = old ?? Booking(id: newID("b"), type: .hotel, title: "", startDate: "", startTz: "", endDate: "", endTz: "")
+        b.title = name
+        b.city = town.isEmpty ? nil : town
+        b.startDate = checkIn
+        b.endDate = checkOut
+        // A hotel that had no times keeps none unless you set them.
+        if old == nil || old?.startTime != nil || checkInMin != 15 * 60 { b.startTime = Fmt.time(checkInMin, twelveHour: false) }
+        if old == nil || old?.endTime != nil || checkOutMin != 11 * 60 { b.endTime = Fmt.time(checkOutMin, twelveHour: false) }
+        if let tz = picked?.tz ?? (old == nil ? zoneOf(store.state, day: checkIn) : nil) { (b.startTz, b.endTz) = (tz, tz) }
+        b.provider = provider.trimmingCharacters(in: .whitespaces)
+        b.confirmation = confirmation.trimmingCharacters(in: .whitespaces)
+        b.travelers = store.state.members.map(\.id).filter { travelers.contains($0) }
+        let cancel = hasCancelBy ? cancelBy : nil
+        if (b.cancelBy.map { String($0.prefix(10)) }) != cancel { b.cancelBy = cancel }
+        b.placeId = found?.id ?? placeId
+        if store.can.seeCosts, cost != (old.map { CostField.text($0, currency: currency) } ?? "") || amount != nil && currency != old?.currency {
+            b.costCents = amount.map { toStored($0, currency) }
+            if amount != nil { b.currency = currency }
         }
+        store.dispatch(.addStay(b, place: found))
+        if isNew { store.show("Added “\(name)”", undo: true) }
         dismiss()
+    }
+
+    /// The hotel's place: the trip's own by that name, or a new one; with its address if you picked it.
+    private func place(_ name: String, _ town: String) -> Place {
+        var p = store.state.places.values.first { $0.name.lowercased() == name.lowercased() } ?? Place(id: newID("p"), name: name, city: town.isEmpty ? "Anywhere" : town)
+        if let h = picked, p.lat == nil {
+            p.lat = h.lat
+            p.lng = h.lng
+            p.address = h.address
+            p.tz = h.tz
+        }
+        return p
     }
 }

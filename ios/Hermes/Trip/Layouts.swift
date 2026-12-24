@@ -47,12 +47,7 @@ struct CompactTripView: View {
                 ToolbarItem(placement: .principal) { TripTitle(store: store) }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     TripMenu(store: store, ui: ui)
-                    if store.can.edit {
-                        Button { ui.composer = ComposerSeed(day: ui.tab == .itinerary ? nil : ui.focusDay) } label: {
-                            Image(systemName: "plus")
-                        }
-                        .accessibilityLabel("New plan")
-                    }
+                    if store.can.edit { AddButton(store: store, ui: ui, day: ui.tab == .itinerary ? nil : ui.focusDay) }
                 }
             }
         }
@@ -125,10 +120,7 @@ struct OpenTripView: View {
                     OnlineAvatars(store: store)
                     if ui.full != .list { SpanPicker(ui: ui) }
                     TripMenu(store: store, ui: ui)
-                    if store.can.edit {
-                        Button { ui.composer = ComposerSeed() } label: { Image(systemName: "plus") }
-                            .accessibilityLabel("New plan")
-                    }
+                    if store.can.edit { AddButton(store: store, ui: ui) }
                 }
             }
             .inspector(isPresented: Binding(get: { ui.selected != nil }, set: { if !$0 { ui.select(nil) } })) {
@@ -193,10 +185,7 @@ struct HalfOpenTripView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if ui.full == .calendar && !twoPages { SpanPicker(ui: ui) }
                     TripMenu(store: store, ui: ui)
-                    if store.can.edit {
-                        Button { ui.composer = ComposerSeed(day: ui.focusDay) } label: { Image(systemName: "plus") }
-                            .accessibilityLabel("New plan")
-                    }
+                    if store.can.edit { AddButton(store: store, ui: ui, day: ui.focusDay) }
                 }
             }
         }
@@ -294,7 +283,7 @@ struct DayPager: View {
             VStack(spacing: 0) {
                 Text(days.count == 1 ? Fmt.dayLong(days[0]) : "\(Fmt.shortDate(days.first ?? "")) – \(Fmt.shortDate(days.last ?? ""))")
                     .font(.subheadline.weight(.semibold))
-                Text(days.count == 1 ? "Day \(i + 1) of \(all.count) · \(cityLabel(days[0]))" : "Days \(i + 1)–\(i + days.count) of \(all.count)")
+                Text(days.count == 1 ? "Day \(i + 1) of \(all.count)\(citySuffix(days[0]))" : "Days \(i + 1)–\(i + days.count) of \(all.count)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -314,9 +303,9 @@ struct DayPager: View {
         })
     }
 
-    private func cityLabel(_ day: String) -> String {
-        let c = cityFor(store.state, day: day)
-        return c.isEmpty ? Fmt.weekdayLong(day) : c
+    private func citySuffix(_ day: String) -> String {
+        let city = cityFor(store.state, day: day)
+        return city.isEmpty ? "" : " · \(city)"
     }
 
     private func move(_ n: Int) {

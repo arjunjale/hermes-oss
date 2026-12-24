@@ -91,11 +91,34 @@ private func scratch() -> LocalTrips {
         s.items[id]?.bookingId = "b1"
         s.items[id]?.locked = true
         s.items[id]?.status = .booked
+        #expect(applyAction(s, .deleteBooking(id: "b1", cards: ["i2", "i3"])).items.keys.sorted() == ["i1", "i3"]) // i3 isn't one of its cards
         let after = applyAction(s, .deleteBooking(id: "b1"))
         #expect(after.items[id]?.bookingId == nil)
         #expect(after.items[id]?.locked == false)
         #expect(after.items[id]?.status != .booked)
         #expect(after.items.count == s.items.count)
+    }
+
+    @Test func aFlightThereAndBackIsOneEdit() throws {
+        let store = TripStore(local: LocalTrips.Saved(state: trip(), me: "m1"), storage: scratch())
+        let before = store.state
+        func flight(_ number: String, _ from: String, _ to: String, _ day: String, _ dep: Int, _ arr: Int, in s: TripState) -> Journey {
+            let a = airport(code: from)!, b = airport(code: to)!
+            let seg = Seg(id: 1, number: number, from: End(name: a.label, tz: a.tz, date: day, min: dep), to: End(name: b.label, tz: b.tz, date: day, min: arr))
+            return journey(Booking(id: newID("b"), type: .flight, title: "", startDate: "", startTz: "", endDate: "", endTz: "", travelers: ["m1"]),
+                           segs: settled([seg]), in: s, me: "m1", newID: newID, orderKey: newOrderKey())
+        }
+        let out = flight("TP 1", "LHR", "LIS", "2027-05-01", 600, 760, in: before)
+        let back = flight("TP 2", "LIS", "LHR", "2027-05-03", 900, 1060, in: before)
+        store.dispatch(.saveJourneys([out, back]))
+        #expect(store.state.bookings.count == before.bookings.count + 2 && store.state.items.count == before.items.count + 2)
+        #expect(store.state.items[out.item.id]?.day == "2027-05-01" && store.state.items[back.item.id]?.day == "2027-05-03")
+        #expect(store.state.places[out.item.placeId ?? ""]?.name == "Lisbon (LIS)")
+        store.undo()
+        #expect(store.state == before)
+        store.redo()
+        store.dispatch(.deleteBooking(id: out.booking.id, cards: [out.item.id]))
+        #expect(store.state.items[out.item.id] == nil && store.state.items[back.item.id] != nil)
     }
 
     @Test func filesKeepTheirShaAsId() throws {

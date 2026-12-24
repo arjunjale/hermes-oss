@@ -116,6 +116,40 @@ struct LiveServerTests {
         b.stop()
     }
 
+    @Test func aFlightReachesOtherClientsWhole() async throws {
+        let me = try await api.me()
+        let slug = try #require((me.trips.first { $0.plans > 20 } ?? me.trips.first)?.slug)
+        let a = TripStore(api: api, slug: slug), b = TripStore(api: api, slug: slug)
+        await a.start()
+        await b.start()
+        try await waitUntil { a.conn == .live && b.conn == .live }
+
+        let day = a.state.trip.startDate
+        var seg = Seg(id: 1, number: "BA 117", from: End(name: "London Heathrow (LHR)", tz: "Europe/London", date: day, min: 505),
+                      to: End(name: "New York Kennedy (JFK)", tz: "America/New_York", date: day, min: 675))
+        let made = journey(Booking(id: newID("b"), type: .flight, title: "", confirmation: "TEST12", startDate: "", startTz: "", endDate: "", endTz: "",
+                                   travelers: [a.memberId], details: ["Seat": "12A"]),
+                           segs: settled([seg]), in: a.state, me: a.memberId, newID: newID, orderKey: newOrderKey())
+        a.dispatch(.saveJourneys([made]))
+        try await waitUntil { b.state.bookings[made.booking.id] != nil && b.state.items[made.item.id] != nil && b.state.places[made.item.placeId ?? ""] != nil }
+        #expect(b.state.bookings[made.booking.id] == made.booking)
+        #expect(b.state.items[made.item.id] == made.item)
+
+        // Changed there, it changes here.
+        seg.to.min = 700
+        let old = try #require(b.state.bookings[made.booking.id])
+        b.dispatch(.saveJourneys([journey(old, segs: settled([seg]), in: b.state, me: b.memberId, newID: newID, orderKey: newOrderKey())]))
+        try await waitUntil { a.state.bookings[made.booking.id]?.endTime == "11:40" }
+        #expect(a.state.bookings[made.booking.id]?.confirmation == "TEST12" && a.state.bookings[made.booking.id]?.details == ["Seat": "12A"])
+
+        a.dispatch(.deleteBooking(id: made.booking.id, cards: [made.item.id]))
+        try await waitUntil { b.state.bookings[made.booking.id] == nil && b.state.items[made.item.id] == nil }
+        let fresh = try await api.tripState(slug)
+        #expect(fresh.state.bookings[made.booking.id] == nil && fresh.state.items[made.item.id] == nil)
+        a.stop()
+        b.stop()
+    }
+
     func waitUntil(_ cond: @MainActor () -> Bool, timeout: Double = 10) async throws {
         let end = Date().addingTimeInterval(timeout)
         while !cond() {

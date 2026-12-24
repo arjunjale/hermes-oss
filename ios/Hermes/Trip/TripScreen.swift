@@ -28,6 +28,8 @@ final class TripUI {
     var composer: ComposerSeed?
     /// The hotel editor.
     var stay: StayTarget?
+    /// The flight form.
+    var flight: FlightTarget?
     var leg: LegTarget?
     /// The compact layout shows a selected plan as a sheet.
     var detailSheet = false
@@ -107,6 +109,9 @@ struct TripScreen: View {
             }
         }
         .sheet(item: $ui.stay) { StayEditor(store: store, target: $0) }
+        .sheet(item: $ui.flight) { target in
+            FlightEditor(store: store, target: target) { if let day = $0.day { ui.focusDay = day } }
+        }
         .sheet(item: $ui.leg) { target in
             LegEditor(store: store, target: target)
                 .presentationDetents([.medium])

@@ -197,8 +197,17 @@ struct CalendarBoard: View {
         let now = Fmt.now(in: store.state.trip.tz)
         let first = days.contains(now.day)
             ? now.min - 90
-            : (days.flatMap { scheduledOn(store.state, day: $0) }.compactMap(\.startMin).min() ?? 9 * 60) - 30
+            : (spans(days).map(\.start).min() ?? 9 * 60) - 30
         return max(scale.open, min(scale.close - 60, (first / 60) * 60))
+    }
+
+    /// When the plans on some days start and end. A flight counts for its first hour, where its name is.
+    private func spans(_ days: [String]) -> [(start: Int, end: Int)] {
+        let zones = TripZones(store.state, viewer: store.memberId)
+        return days.flatMap { d in
+            scheduledOn(store.state, day: d).compactMap { p in p.startMin.map { ($0, $0 + p.durationMin) } }
+                + legsToShow(zones, day: d).map { ($0.start, min($0.end, $0.start + 60)) }
+        }
     }
 
     /// Slides the new days in from the side they're on, and scrolls to their plans if none are in view.
@@ -215,11 +224,8 @@ struct CalendarBoard: View {
         }
         settle()
         guard drag == nil else { return }
-        let plans = new.flatMap { scheduledOn(store.state, day: $0) }
-        let inView = plans.contains { p in
-            guard let s = p.startMin else { return false }
-            return scale.y(s + p.durationMin) > scroll.y + 50 && scale.y(s) < scroll.y + scroll.viewport - 50
-        }
+        let plans = spans(new)
+        let inView = plans.contains { scale.y($0.end) > scroll.y + 50 && scale.y($0.start) < scroll.y + scroll.viewport - 50 }
         if !plans.isEmpty && !inView { withAnimation(.snappy) { position.scrollTo(y: scale.y(firstHour)) } }
     }
 
@@ -712,7 +718,7 @@ struct DayHeader: View {
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens the hotel")
             }
-            if hotels.isEmpty && store.can.edit && day < store.state.trip.endDate {
+            if hotels.isEmpty && store.can.edit && store.can.editBookings && day < store.state.trip.endDate && !isMoving(store.state, night: day, viewer: store.memberId) {
                 Button { ui.stay = .new(day) } label: {
                     chip(Label("Hotel", systemImage: "plus"))
                         .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3, 3])).foregroundStyle(.tertiary))
@@ -793,6 +799,13 @@ struct DayColumn: View {
                         .foregroundStyle(.secondary)
                         .frame(width: w - 4, height: scale.hourHeight)
                         .offset(x: 2, y: scale.y(t))
+                }
+
+                ForEach(legsToShow(TripZones(store.state, viewer: store.memberId), day: day), id: \.self) { leg in
+                    LegBlock(store: store, leg: leg, scale: scale)
+                        .frame(width: w - 4)
+                        .offset(x: 2, y: scale.y(max(scale.open, leg.start)))
+                        .onTapGesture { if let id = leg.itemId { onTapPlan(id) } }
                 }
 
                 ForEach(model.gaps, id: \.self) { gap in
@@ -926,6 +939,44 @@ struct BlockView: View {
         .shadow(color: .black.opacity(selected ? 0.18 : 0), radius: 6, y: 2)
         .accessibilityElement(children: .combine)
         .accessibilityHint(item.locked ? "Booked; its time is fixed" : "Touch and hold to move")
+    }
+}
+
+/// A flight in the air, behind the day's plans: it isn't a plan of its own, so it's drawn quietly and
+/// can't be moved. Its card marks where it lands.
+struct LegBlock: View {
+    let store: TripStore
+    let leg: Piece
+    let scale: BoardScale
+
+    @Environment(\.timeFormat24) private var h24
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let height = scale.y(min(scale.close, leg.end)) - scale.y(max(scale.open, leg.start)) - 2
+        if height > 8 {
+            HStack(alignment: .top, spacing: 0) {
+                Rectangle().fill(Kind.transit.color).frame(width: 3)
+                VStack(alignment: .leading, spacing: 1) {
+                    Label(leg.number, systemImage: store.state.bookings[leg.bookingId]?.type.symbol ?? "airplane")
+                        .labelStyle(.titleAndIcon)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                    if height > 34 {
+                        Text(leg.route(twelveHour: !h24)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(3)
+                    }
+                }
+                .padding(.horizontal, 5)
+                .padding(.vertical, 3)
+                Spacer(minLength: 0)
+            }
+            .frame(height: height, alignment: .top)
+            .background(Kind.transit.color.opacity(scheme == .dark ? 0.35 : 0.12))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+        }
     }
 }
 

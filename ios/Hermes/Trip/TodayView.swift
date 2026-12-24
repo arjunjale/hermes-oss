@@ -69,14 +69,23 @@ struct TodayView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(nowMin >= 0 ? "Today" : "The first day")
                             .font(.headline)
-                        ForEach(items) { item in
-                            PlanRow(store: store, item: item, conflict: model.conflicts.contains(item.id))
-                                .opacity((item.endMin ?? 0) <= nowMin ? 0.45 : 1)
-                                .contentShape(Rectangle())
-                                .onTapGesture { ui.select(item.id, sheet: true) }
+                        let rows = dayRows(items, legsToShow(TripZones(store.state, viewer: store.memberId), day: day))
+                        ForEach(rows) { r in
+                            if let item = r.item {
+                                PlanRow(store: store, item: item, conflict: model.conflicts.contains(item.id))
+                                    .opacity((item.endMin ?? 0) <= nowMin ? 0.45 : 1)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { ui.select(item.id, sheet: true) }
+                            } else if let leg = r.leg {
+                                LegRow(store: store, leg: leg)
+                                    .opacity(leg.end <= nowMin ? 0.45 : 1)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture { if let id = leg.itemId { ui.select(id, sheet: true) } }
+                            }
                             Divider()
                         }
-                        if items.isEmpty { Text("Nothing planned yet.").foregroundStyle(.secondary) }
+                        if rows.isEmpty { Text("Nothing planned yet.").foregroundStyle(.secondary) }
+                        if store.state.items.isEmpty && store.state.bookings.isEmpty && store.can.edit && store.can.editBookings { starters }
                     }
 
                     let warnings = model.gaps.filter(\.warn).count + model.conflicts.count / 2
@@ -87,9 +96,26 @@ struct TodayView: View {
                             .onTapGesture { ui.focusDay = day; ui.tab = .day }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
             }
         }
+    }
+
+    /// An empty trip starts with how you get there and where you stay.
+    private var starters: some View {
+        ViewThatFits {
+            HStack(spacing: 10) { starterButtons }
+            VStack(alignment: .leading, spacing: 10) { starterButtons }
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .padding(.top, 4)
+    }
+
+    @ViewBuilder private var starterButtons: some View {
+        Button { ui.flight = .new(nil) } label: { Label("Add a flight", systemImage: "airplane") }
+        Button { ui.stay = .new(store.state.trip.startDate) } label: { Label("Add a hotel", systemImage: "bed.double") }
     }
 }
 

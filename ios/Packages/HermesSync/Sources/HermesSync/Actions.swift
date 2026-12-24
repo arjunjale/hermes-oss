@@ -23,8 +23,10 @@ public enum Action: Sendable {
     case updateBooking(id: String, coalesce: String? = nil, change: @Sendable (inout Booking) -> Void)
     /// A booking with no plan of its own: a hotel, which the calendar shows above its nights.
     case addStay(Booking, place: Place? = nil)
-    /// Plans that were for this booking stay, unlocked.
-    case deleteBooking(id: String)
+    /// Plans that were for this booking stay, unlocked, except the ones named (a flight's own cards).
+    case deleteBooking(id: String, cards: Set<String> = [])
+    /// Flights and trains, new or changed: each one's booking, its card and its airport, as one edit.
+    case saveJourneys([Journey])
     case addPlace(Place)
     case updateTrip(coalesce: String? = nil, change: @Sendable (inout Trip) -> Void)
     case updateMember(id: String, coalesce: String? = nil, change: @Sendable (inout Member) -> Void)
@@ -119,9 +121,17 @@ public func applyAction(_ s: TripState, _ a: Action) -> TripState {
     case .addStay(let booking, let place):
         s.bookings[booking.id] = booking
         if let place { s.places[place.id] = place }
-    case .deleteBooking(let id):
+    case .saveJourneys(let journeys):
+        for j in journeys {
+            s.bookings[j.booking.id] = j.booking
+            s.items[j.item.id] = j.item
+            if let place = j.place { s.places[place.id] = place }
+            for id in j.removed { s.items[id] = nil }
+        }
+    case .deleteBooking(let id, let cards):
         guard s.bookings[id] != nil else { return s }
         s.bookings[id] = nil
+        for k in cards where s.items[k]?.bookingId == id { s.items[k] = nil }
         for (k, it) in s.items where it.bookingId == id {
             s.items[k]?.bookingId = nil
             s.items[k]?.locked = false
