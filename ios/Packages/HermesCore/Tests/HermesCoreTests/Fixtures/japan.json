@@ -1,0 +1,1808 @@
+{
+ "trip": {
+  "id": "t1",
+  "name": "Japan, spring break",
+  "startDate": "2027-03-20",
+  "endDate": "2027-04-04",
+  "tz": "Asia/Tokyo"
+ },
+ "members": [
+  {
+   "id": "m1",
+   "name": "Sam",
+   "color": "#3b6cf6"
+  },
+  {
+   "id": "m2",
+   "name": "Maya",
+   "color": "#d9622b"
+  },
+  {
+   "id": "m3",
+   "name": "Leo",
+   "color": "#1f9d6b"
+  },
+  {
+   "id": "m4",
+   "name": "Priya",
+   "color": "#a43fd1"
+  }
+ ],
+ "places": {
+  "hnd": {
+   "id": "hnd",
+   "name": "Haneda Airport",
+   "lat": 35.5494,
+   "lng": 139.7798,
+   "city": "Tokyo",
+   "area": "Ota"
+  },
+  "nrt": {
+   "id": "nrt",
+   "name": "Narita Airport",
+   "lat": 35.772,
+   "lng": 140.3929,
+   "city": "Tokyo",
+   "area": "Narita"
+  },
+  "parkhotel": {
+   "id": "parkhotel",
+   "name": "Park Hotel Tokyo",
+   "lat": 35.6627,
+   "lng": 139.76,
+   "city": "Tokyo",
+   "area": "Shiodome"
+  },
+  "tsukiji": {
+   "id": "tsukiji",
+   "name": "Tsukiji Outer Market",
+   "lat": 35.6655,
+   "lng": 139.7707,
+   "city": "Tokyo",
+   "area": "Chuo"
+  },
+  "teamlab": {
+   "id": "teamlab",
+   "name": "teamLab Planets",
+   "lat": 35.6491,
+   "lng": 139.7898,
+   "city": "Tokyo",
+   "area": "Toyosu"
+  },
+  "shibuya": {
+   "id": "shibuya",
+   "name": "Shibuya Crossing",
+   "lat": 35.6595,
+   "lng": 139.7005,
+   "city": "Tokyo",
+   "area": "Shibuya"
+  },
+  "meiji": {
+   "id": "meiji",
+   "name": "Meiji Jingu",
+   "lat": 35.6764,
+   "lng": 139.6993,
+   "city": "Tokyo",
+   "area": "Harajuku"
+  },
+  "omoide": {
+   "id": "omoide",
+   "name": "Omoide Yokocho",
+   "lat": 35.693,
+   "lng": 139.6995,
+   "city": "Tokyo",
+   "area": "Shinjuku"
+  },
+  "sensoji": {
+   "id": "sensoji",
+   "name": "Senso-ji",
+   "lat": 35.7148,
+   "lng": 139.7967,
+   "city": "Tokyo",
+   "area": "Asakusa"
+  },
+  "akiba": {
+   "id": "akiba",
+   "name": "Akihabara",
+   "lat": 35.6984,
+   "lng": 139.7731,
+   "city": "Tokyo",
+   "area": "Chiyoda"
+  },
+  "goldengai": {
+   "id": "goldengai",
+   "name": "Golden Gai",
+   "lat": 35.694,
+   "lng": 139.7049,
+   "city": "Tokyo",
+   "area": "Shinjuku"
+  },
+  "ginza": {
+   "id": "ginza",
+   "name": "Omakase counter, Ginza",
+   "lat": 35.6717,
+   "lng": 139.765,
+   "city": "Tokyo",
+   "area": "Ginza"
+  },
+  "shimokita": {
+   "id": "shimokita",
+   "name": "Shimokitazawa",
+   "lat": 35.6618,
+   "lng": 139.668,
+   "city": "Tokyo",
+   "area": "Setagaya"
+  },
+  "ramenst": {
+   "id": "ramenst",
+   "name": "Tokyo Ramen Street",
+   "lat": 35.6812,
+   "lng": 139.7671,
+   "city": "Tokyo",
+   "area": "Marunouchi"
+  },
+  "shibuyasky": {
+   "id": "shibuyasky",
+   "name": "Shibuya Sky",
+   "lat": 35.6584,
+   "lng": 139.7022,
+   "city": "Tokyo",
+   "area": "Shibuya"
+  },
+  "ghibli": {
+   "id": "ghibli",
+   "name": "Ghibli Museum",
+   "lat": 35.6962,
+   "lng": 139.5704,
+   "city": "Tokyo",
+   "area": "Mitaka"
+  },
+  "ebisu": {
+   "id": "ebisu",
+   "name": "Izakaya, Ebisu",
+   "lat": 35.6467,
+   "lng": 139.7101,
+   "city": "Tokyo",
+   "area": "Ebisu"
+  },
+  "nakameguro": {
+   "id": "nakameguro",
+   "name": "Meguro River",
+   "lat": 35.6441,
+   "lng": 139.6993,
+   "city": "Tokyo",
+   "area": "Nakameguro"
+  },
+  "yumoto": {
+   "id": "yumoto",
+   "name": "Hakone-Yumoto Station",
+   "lat": 35.2324,
+   "lng": 139.1045,
+   "city": "Hakone",
+   "area": "Yumoto"
+  },
+  "openair": {
+   "id": "openair",
+   "name": "Hakone Open-Air Museum",
+   "lat": 35.2446,
+   "lng": 139.0503,
+   "city": "Hakone",
+   "area": "Ninotaira"
+  },
+  "ryokan": {
+   "id": "ryokan",
+   "name": "Gora Ryokan",
+   "lat": 35.2501,
+   "lng": 139.0468,
+   "city": "Hakone",
+   "area": "Gora"
+  },
+  "ashi": {
+   "id": "ashi",
+   "name": "Lake Ashi pier",
+   "lat": 35.2047,
+   "lng": 139.0246,
+   "city": "Hakone",
+   "area": "Motohakone"
+  },
+  "owakudani": {
+   "id": "owakudani",
+   "name": "Owakudani",
+   "lat": 35.2442,
+   "lng": 139.0198,
+   "city": "Hakone",
+   "area": "Owakudani"
+  },
+  "kyotostn": {
+   "id": "kyotostn",
+   "name": "Kyoto Station",
+   "lat": 34.9858,
+   "lng": 135.7588,
+   "city": "Kyoto",
+   "area": "Shimogyo"
+  },
+  "machiya": {
+   "id": "machiya",
+   "name": "Gion Machiya House",
+   "lat": 35.0037,
+   "lng": 135.7751,
+   "city": "Kyoto",
+   "area": "Gion"
+  },
+  "inari": {
+   "id": "inari",
+   "name": "Fushimi Inari",
+   "lat": 34.9671,
+   "lng": 135.7727,
+   "city": "Kyoto",
+   "area": "Fushimi"
+  },
+  "kiyomizu": {
+   "id": "kiyomizu",
+   "name": "Kiyomizu-dera",
+   "lat": 34.9949,
+   "lng": 135.785,
+   "city": "Kyoto",
+   "area": "Higashiyama"
+  },
+  "teahouse": {
+   "id": "teahouse",
+   "name": "Tea house, Higashiyama",
+   "lat": 34.9978,
+   "lng": 135.7808,
+   "city": "Kyoto",
+   "area": "Higashiyama"
+  },
+  "arashiyama": {
+   "id": "arashiyama",
+   "name": "Arashiyama Bamboo Grove",
+   "lat": 35.017,
+   "lng": 135.6713,
+   "city": "Kyoto",
+   "area": "Arashiyama"
+  },
+  "tenryuji": {
+   "id": "tenryuji",
+   "name": "Tenryu-ji",
+   "lat": 35.0158,
+   "lng": 135.6738,
+   "city": "Kyoto",
+   "area": "Arashiyama"
+  },
+  "nishiki": {
+   "id": "nishiki",
+   "name": "Nishiki Market",
+   "lat": 35.005,
+   "lng": 135.765,
+   "city": "Kyoto",
+   "area": "Nakagyo"
+  },
+  "kinkaku": {
+   "id": "kinkaku",
+   "name": "Kinkaku-ji",
+   "lat": 35.0394,
+   "lng": 135.7292,
+   "city": "Kyoto",
+   "area": "Kita"
+  },
+  "philo": {
+   "id": "philo",
+   "name": "Philosopher's Path",
+   "lat": 35.027,
+   "lng": 135.7944,
+   "city": "Kyoto",
+   "area": "Sakyo"
+  },
+  "pontocho": {
+   "id": "pontocho",
+   "name": "Pontocho Alley",
+   "lat": 35.005,
+   "lng": 135.771,
+   "city": "Kyoto",
+   "area": "Nakagyo"
+  },
+  "narastn": {
+   "id": "narastn",
+   "name": "Kintetsu Nara Station",
+   "lat": 34.6845,
+   "lng": 135.8274,
+   "city": "Nara",
+   "area": "Nara"
+  },
+  "todaiji": {
+   "id": "todaiji",
+   "name": "Todai-ji",
+   "lat": 34.689,
+   "lng": 135.8398,
+   "city": "Nara",
+   "area": "Nara Park"
+  },
+  "narapark": {
+   "id": "narapark",
+   "name": "Nara Park",
+   "lat": 34.6851,
+   "lng": 135.843,
+   "city": "Nara",
+   "area": "Nara Park"
+  },
+  "namba": {
+   "id": "namba",
+   "name": "Namba hotel",
+   "lat": 34.6694,
+   "lng": 135.5013,
+   "city": "Osaka",
+   "area": "Namba"
+  },
+  "dotonbori": {
+   "id": "dotonbori",
+   "name": "Dotonbori",
+   "lat": 34.6687,
+   "lng": 135.5013,
+   "city": "Osaka",
+   "area": "Namba"
+  },
+  "castle": {
+   "id": "castle",
+   "name": "Osaka Castle",
+   "lat": 34.6873,
+   "lng": 135.5262,
+   "city": "Osaka",
+   "area": "Chuo"
+  },
+  "kuromon": {
+   "id": "kuromon",
+   "name": "Kuromon Market",
+   "lat": 34.6654,
+   "lng": 135.5066,
+   "city": "Osaka",
+   "area": "Nippombashi"
+  },
+  "shinsekai": {
+   "id": "shinsekai",
+   "name": "Shinsekai",
+   "lat": 34.6525,
+   "lng": 135.5063,
+   "city": "Osaka",
+   "area": "Naniwa"
+  },
+  "usj": {
+   "id": "usj",
+   "name": "Universal Studios Japan",
+   "lat": 34.6654,
+   "lng": 135.4323,
+   "city": "Osaka",
+   "area": "Konohana"
+  },
+  "umeda": {
+   "id": "umeda",
+   "name": "Umeda Sky Building",
+   "lat": 34.7053,
+   "lng": 135.4906,
+   "city": "Osaka",
+   "area": "Umeda"
+  },
+  "shinsaibashi": {
+   "id": "shinsaibashi",
+   "name": "Shinsaibashi",
+   "lat": 34.6748,
+   "lng": 135.5012,
+   "city": "Osaka",
+   "area": "Chuo"
+  },
+  "kaiyukan": {
+   "id": "kaiyukan",
+   "name": "Kaiyukan Aquarium",
+   "lat": 34.6545,
+   "lng": 135.4289,
+   "city": "Osaka",
+   "area": "Minato"
+  },
+  "hiroshima": {
+   "id": "hiroshima",
+   "name": "Hiroshima Station",
+   "lat": 34.3976,
+   "lng": 132.4754,
+   "city": "Hiroshima",
+   "area": "Minami"
+  },
+  "peace": {
+   "id": "peace",
+   "name": "Peace Memorial Park",
+   "lat": 34.3955,
+   "lng": 132.4536,
+   "city": "Hiroshima",
+   "area": "Naka"
+  },
+  "miyajima": {
+   "id": "miyajima",
+   "name": "Itsukushima Shrine",
+   "lat": 34.296,
+   "lng": 132.3198,
+   "city": "Hiroshima",
+   "area": "Miyajima"
+  },
+  "okonomi": {
+   "id": "okonomi",
+   "name": "Okonomimura",
+   "lat": 34.3925,
+   "lng": 132.4613,
+   "city": "Hiroshima",
+   "area": "Naka"
+  },
+  "kix": {
+   "id": "kix",
+   "name": "Kansai Airport",
+   "lat": 34.432,
+   "lng": 135.2304,
+   "city": "Osaka",
+   "area": "Izumisano"
+  }
+ },
+ "bookings": {
+  "b-nh7": {
+   "id": "b-nh7",
+   "type": "flight",
+   "title": "NH 7 · SFO to HND",
+   "provider": "ANA",
+   "confirmation": "K7QX2P",
+   "startDate": "2027-03-19",
+   "startTime": "11:05",
+   "startTz": "America/Los_Angeles",
+   "endDate": "2027-03-20",
+   "endTime": "15:20",
+   "endTz": "Asia/Tokyo",
+   "placeId": "hnd",
+   "costCents": 148000,
+   "currency": "USD",
+   "travelers": [
+    "m1",
+    "m2"
+   ],
+   "details": {
+    "Seats": "31A, 31B",
+    "Terminal": "Arrives T3"
+   }
+  },
+  "b-jl1": {
+   "id": "b-jl1",
+   "type": "flight",
+   "title": "JL 1 · SFO to HND",
+   "provider": "JAL",
+   "confirmation": "JL4H2Q",
+   "startDate": "2027-03-19",
+   "startTime": "09:20",
+   "startTz": "America/Los_Angeles",
+   "endDate": "2027-03-20",
+   "endTime": "13:05",
+   "endTz": "Asia/Tokyo",
+   "placeId": "hnd",
+   "costCents": 81200,
+   "currency": "USD",
+   "travelers": [
+    "m4"
+   ],
+   "details": {
+    "Seat": "44K",
+    "Terminal": "Arrives T3"
+   }
+  },
+  "b-ua837": {
+   "id": "b-ua837",
+   "type": "flight",
+   "title": "UA 837 · SFO to NRT",
+   "provider": "United",
+   "confirmation": "LQ7RTE",
+   "startDate": "2027-03-19",
+   "startTime": "11:40",
+   "startTz": "America/Los_Angeles",
+   "endDate": "2027-03-20",
+   "endTime": "15:50",
+   "endTz": "Asia/Tokyo",
+   "placeId": "nrt",
+   "costCents": 69800,
+   "currency": "USD",
+   "travelers": [
+    "m3"
+   ],
+   "details": {
+    "Seat": "38C",
+    "Terminal": "Arrives T1"
+   }
+  },
+  "b-park": {
+   "id": "b-park",
+   "type": "hotel",
+   "title": "Park Hotel Tokyo",
+   "provider": "Direct",
+   "confirmation": "88213-PH",
+   "startDate": "2027-03-20",
+   "startTime": "15:00",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-03-24",
+   "endTime": "11:00",
+   "endTz": "Asia/Tokyo",
+   "city": "Tokyo",
+   "placeId": "parkhotel",
+   "travelers": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "costCents": 168000,
+   "currency": "USD",
+   "cancelBy": "2027-03-13",
+   "details": {
+    "Rooms": "2 x Twin, Artist floor"
+   }
+  },
+  "b-ryokan": {
+   "id": "b-ryokan",
+   "type": "hotel",
+   "title": "Gora Ryokan",
+   "provider": "Japanican",
+   "confirmation": "JPN-77410",
+   "startDate": "2027-03-24",
+   "startTime": "15:00",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-03-26",
+   "endTime": "10:00",
+   "endTz": "Asia/Tokyo",
+   "city": "Hakone",
+   "placeId": "ryokan",
+   "travelers": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "costCents": 264000,
+   "currency": "JPY",
+   "cancelBy": "2027-03-17",
+   "details": {
+    "Rooms": "2 x Japanese-style, private onsen",
+    "Meals": "Kaiseki dinner + breakfast"
+   }
+  },
+  "b-machiya": {
+   "id": "b-machiya",
+   "type": "hotel",
+   "title": "Gion Machiya House",
+   "provider": "Airbnb",
+   "confirmation": "HMXK4Z2",
+   "startDate": "2027-03-26",
+   "startTime": "16:00",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-03-30",
+   "endTime": "10:00",
+   "endTz": "Asia/Tokyo",
+   "city": "Kyoto",
+   "placeId": "machiya",
+   "travelers": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "costCents": 164000,
+   "currency": "USD",
+   "cancelBy": "2027-03-16"
+  },
+  "b-namba": {
+   "id": "b-namba",
+   "type": "hotel",
+   "title": "Namba hotel",
+   "provider": "Booking.com",
+   "confirmation": "4419028377",
+   "startDate": "2027-03-30",
+   "startTime": "15:00",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-04-04",
+   "endTime": "11:00",
+   "endTz": "Asia/Tokyo",
+   "city": "Osaka",
+   "placeId": "namba",
+   "travelers": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "costCents": 132000,
+   "currency": "USD",
+   "cancelBy": "2027-03-28",
+   "details": {
+    "Rooms": "2 x Twin"
+   }
+  },
+  "b-omakase": {
+   "id": "b-omakase",
+   "type": "restaurant",
+   "title": "Omakase counter",
+   "provider": "Omakase.in",
+   "confirmation": "OM-55190",
+   "startDate": "2027-03-21",
+   "startTime": "19:00",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-03-21",
+   "endTime": "21:00",
+   "endTz": "Asia/Tokyo",
+   "travelers": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "placeId": "ginza",
+   "costCents": 112000,
+   "currency": "JPY",
+   "cancelBy": "2027-03-14"
+  },
+  "b-teamlab": {
+   "id": "b-teamlab",
+   "type": "ticket",
+   "title": "teamLab Planets",
+   "provider": "teamLab",
+   "confirmation": "TLP-9931",
+   "startDate": "2027-03-22",
+   "startTime": "10:00",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-03-22",
+   "endTime": "12:00",
+   "endTz": "Asia/Tokyo",
+   "travelers": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "placeId": "teamlab",
+   "costCents": 15200,
+   "currency": "JPY"
+  },
+  "b-ghibli": {
+   "id": "b-ghibli",
+   "type": "ticket",
+   "title": "Ghibli Museum",
+   "provider": "Lawson Ticket",
+   "confirmation": "GB-20837",
+   "startDate": "2027-03-23",
+   "startTime": "10:00",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-03-23",
+   "endTime": "12:30",
+   "endTz": "Asia/Tokyo",
+   "travelers": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "placeId": "ghibli",
+   "costCents": 4000,
+   "currency": "JPY"
+  },
+  "b-sky": {
+   "id": "b-sky",
+   "type": "ticket",
+   "title": "Shibuya Sky",
+   "provider": "Shibuya Sky",
+   "confirmation": "SS-51833",
+   "startDate": "2027-03-23",
+   "startTime": "17:30",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-03-23",
+   "endTime": "19:00",
+   "endTz": "Asia/Tokyo",
+   "travelers": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "placeId": "shibuyasky",
+   "costCents": 10000,
+   "currency": "JPY"
+  },
+  "b-romance": {
+   "id": "b-romance",
+   "type": "train",
+   "title": "Romancecar · Shinjuku to Hakone-Yumoto",
+   "provider": "Odakyu",
+   "confirmation": "OD-3307",
+   "startDate": "2027-03-24",
+   "startTime": "10:00",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-03-24",
+   "endTime": "11:30",
+   "endTz": "Asia/Tokyo",
+   "travelers": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "placeId": "yumoto",
+   "costCents": 9520,
+   "currency": "JPY",
+   "details": {
+    "Car": "3",
+    "Seats": "7A-7D"
+   }
+  },
+  "b-hikari": {
+   "id": "b-hikari",
+   "type": "train",
+   "title": "Hikari 637 · Odawara to Kyoto",
+   "provider": "JR Central",
+   "confirmation": "EX-40218",
+   "startDate": "2027-03-26",
+   "startTime": "10:30",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-03-26",
+   "endTime": "12:30",
+   "endTz": "Asia/Tokyo",
+   "travelers": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "placeId": "kyotostn",
+   "costCents": 47200,
+   "currency": "JPY",
+   "details": {
+    "Car": "7",
+    "Seats": "12A-12D"
+   }
+  },
+  "b-tea": {
+   "id": "b-tea",
+   "type": "ticket",
+   "title": "Tea ceremony",
+   "provider": "Camellia",
+   "confirmation": "CM-1182",
+   "startDate": "2027-03-27",
+   "startTime": "15:00",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-03-27",
+   "endTime": "16:00",
+   "endTz": "Asia/Tokyo",
+   "travelers": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "placeId": "teahouse",
+   "costCents": 16000,
+   "currency": "JPY"
+  },
+  "b-hiroshima": {
+   "id": "b-hiroshima",
+   "type": "train",
+   "title": "Nozomi 21 · Shin-Osaka to Hiroshima",
+   "provider": "JR West",
+   "confirmation": "EX-55120",
+   "startDate": "2027-04-01",
+   "startTime": "08:00",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-04-01",
+   "endTime": "09:30",
+   "endTz": "Asia/Tokyo",
+   "travelers": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "placeId": "hiroshima",
+   "costCents": 41040,
+   "currency": "JPY"
+  },
+  "b-usj": {
+   "id": "b-usj",
+   "type": "ticket",
+   "title": "Universal Studios Japan",
+   "provider": "USJ",
+   "confirmation": "USJ-88412",
+   "startDate": "2027-04-02",
+   "startTime": "09:00",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-04-02",
+   "endTime": "19:00",
+   "endTz": "Asia/Tokyo",
+   "travelers": [
+    "m3",
+    "m4"
+   ],
+   "placeId": "usj",
+   "costCents": 21800,
+   "currency": "JPY",
+   "details": {
+    "Pass": "Express Pass 4"
+   }
+  },
+  "b-nh8": {
+   "id": "b-nh8",
+   "type": "flight",
+   "title": "NH 8 · KIX to SFO",
+   "provider": "ANA",
+   "confirmation": "K7QX2P",
+   "startDate": "2027-04-04",
+   "startTime": "17:30",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-04-04",
+   "endTime": "10:40",
+   "endTz": "America/Los_Angeles",
+   "placeId": "kix",
+   "travelers": [
+    "m1",
+    "m2",
+    "m4"
+   ],
+   "details": {
+    "Note": "Arrives same calendar day (date line)"
+   }
+  },
+  "b-ua34": {
+   "id": "b-ua34",
+   "type": "flight",
+   "title": "UA 34 · KIX to SFO",
+   "provider": "United",
+   "confirmation": "LQ7RTE",
+   "startDate": "2027-04-04",
+   "startTime": "19:10",
+   "startTz": "Asia/Tokyo",
+   "endDate": "2027-04-04",
+   "endTime": "12:15",
+   "endTz": "America/Los_Angeles",
+   "placeId": "kix",
+   "travelers": [
+    "m3"
+   ]
+  }
+ },
+ "items": {
+  "i1": {
+   "id": "i1",
+   "kind": "transit",
+   "title": "JL 1 lands at Haneda",
+   "day": "2027-03-20",
+   "startMin": 785,
+   "durationMin": 45,
+   "orderKey": "0001",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m4",
+   "placeId": "hnd",
+   "bookingId": "b-jl1"
+  },
+  "i2": {
+   "id": "i2",
+   "kind": "transit",
+   "title": "NH 7 lands at Haneda",
+   "day": "2027-03-20",
+   "startMin": 920,
+   "durationMin": 45,
+   "orderKey": "0002",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "hnd",
+   "bookingId": "b-nh7"
+  },
+  "i3": {
+   "id": "i3",
+   "kind": "transit",
+   "title": "UA 837 lands at Narita",
+   "day": "2027-03-20",
+   "startMin": 950,
+   "durationMin": 45,
+   "orderKey": "0003",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m3",
+   "placeId": "nrt",
+   "bookingId": "b-ua837"
+  },
+  "i4": {
+   "id": "i4",
+   "kind": "stay",
+   "title": "Check in, Park Hotel",
+   "day": "2027-03-20",
+   "startMin": 1080,
+   "durationMin": 45,
+   "orderKey": "0004",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "parkhotel"
+  },
+  "i5": {
+   "id": "i5",
+   "kind": "food",
+   "title": "Yakitori alley crawl",
+   "day": "2027-03-20",
+   "startMin": 1170,
+   "durationMin": 120,
+   "orderKey": "0005",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "omoide",
+   "notes": "Cash only at most stalls."
+  },
+  "i6": {
+   "id": "i6",
+   "kind": "food",
+   "title": "Breakfast at Tsukiji",
+   "day": "2027-03-21",
+   "startMin": 480,
+   "durationMin": 90,
+   "orderKey": "0006",
+   "locked": false,
+   "status": "planned",
+   "votes": [
+    "m1",
+    "m2"
+   ],
+   "createdBy": "m1",
+   "placeId": "tsukiji"
+  },
+  "i7": {
+   "id": "i7",
+   "kind": "culture",
+   "title": "Senso-ji and Nakamise",
+   "day": "2027-03-21",
+   "startMin": 630,
+   "durationMin": 120,
+   "orderKey": "0007",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "sensoji"
+  },
+  "i8": {
+   "id": "i8",
+   "kind": "shopping",
+   "title": "Akihabara arcades",
+   "day": "2027-03-21",
+   "startMin": 810,
+   "durationMin": 150,
+   "orderKey": "0008",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m3",
+   "placeId": "akiba"
+  },
+  "i9": {
+   "id": "i9",
+   "kind": "food",
+   "title": "Omakase dinner",
+   "day": "2027-03-21",
+   "startMin": 1140,
+   "durationMin": 120,
+   "orderKey": "0009",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "ginza",
+   "bookingId": "b-omakase"
+  },
+  "i10": {
+   "id": "i10",
+   "kind": "culture",
+   "title": "teamLab Planets",
+   "day": "2027-03-22",
+   "startMin": 600,
+   "durationMin": 120,
+   "orderKey": "0010",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "teamlab",
+   "bookingId": "b-teamlab"
+  },
+  "i11": {
+   "id": "i11",
+   "kind": "sights",
+   "title": "Shibuya Crossing",
+   "day": "2027-03-22",
+   "startMin": 840,
+   "durationMin": 60,
+   "orderKey": "0011",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "shibuya"
+  },
+  "i12": {
+   "id": "i12",
+   "kind": "nature",
+   "title": "Meiji Jingu forest walk",
+   "day": "2027-03-22",
+   "startMin": 905,
+   "durationMin": 75,
+   "orderKey": "0012",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m2",
+   "placeId": "meiji"
+  },
+  "i13": {
+   "id": "i13",
+   "kind": "nightlife",
+   "title": "Golden Gai bars",
+   "day": "2027-03-22",
+   "startMin": 1260,
+   "durationMin": 150,
+   "orderKey": "0013",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m4",
+   "placeId": "goldengai"
+  },
+  "i14": {
+   "id": "i14",
+   "kind": "culture",
+   "title": "Ghibli Museum",
+   "day": "2027-03-23",
+   "startMin": 600,
+   "durationMin": 150,
+   "orderKey": "0014",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "ghibli",
+   "bookingId": "b-ghibli",
+   "notes": "Tickets drop on the 10th of the prior month."
+  },
+  "i15": {
+   "id": "i15",
+   "kind": "shopping",
+   "title": "Shimokitazawa thrifting",
+   "day": "2027-03-23",
+   "startMin": 825,
+   "durationMin": 150,
+   "orderKey": "0015",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m3",
+   "placeId": "shimokita"
+  },
+  "i16": {
+   "id": "i16",
+   "kind": "sights",
+   "title": "Shibuya Sky sunset",
+   "day": "2027-03-23",
+   "startMin": 1050,
+   "durationMin": 90,
+   "orderKey": "0016",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m2",
+   "placeId": "shibuyasky",
+   "bookingId": "b-sky"
+  },
+  "i17": {
+   "id": "i17",
+   "kind": "food",
+   "title": "Izakaya dinner, Ebisu",
+   "day": "2027-03-23",
+   "startMin": 1185,
+   "durationMin": 120,
+   "orderKey": "0017",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "ebisu"
+  },
+  "i18": {
+   "id": "i18",
+   "kind": "transit",
+   "title": "Romancecar to Hakone",
+   "day": "2027-03-24",
+   "startMin": 600,
+   "durationMin": 90,
+   "orderKey": "0018",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "yumoto",
+   "bookingId": "b-romance"
+  },
+  "i19": {
+   "id": "i19",
+   "kind": "culture",
+   "title": "Hakone Open-Air Museum",
+   "day": "2027-03-24",
+   "startMin": 780,
+   "durationMin": 150,
+   "orderKey": "0019",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "openair"
+  },
+  "i20": {
+   "id": "i20",
+   "kind": "stay",
+   "title": "Check in, Gora Ryokan",
+   "day": "2027-03-24",
+   "startMin": 960,
+   "durationMin": 30,
+   "orderKey": "0020",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "ryokan"
+  },
+  "i21": {
+   "id": "i21",
+   "kind": "food",
+   "title": "Kaiseki dinner at the ryokan",
+   "day": "2027-03-24",
+   "startMin": 1140,
+   "durationMin": 120,
+   "orderKey": "0021",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "ryokan",
+   "notes": "Included. Yukata are fine at dinner."
+  },
+  "i22": {
+   "id": "i22",
+   "kind": "nature",
+   "title": "Lake Ashi pirate ship",
+   "day": "2027-03-25",
+   "startMin": 570,
+   "durationMin": 60,
+   "orderKey": "0022",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "ashi"
+  },
+  "i23": {
+   "id": "i23",
+   "kind": "nature",
+   "title": "Owakudani by ropeway",
+   "day": "2027-03-25",
+   "startMin": 675,
+   "durationMin": 90,
+   "orderKey": "0023",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "owakudani",
+   "notes": "Black eggs. The ropeway closes in high wind."
+  },
+  "i24": {
+   "id": "i24",
+   "kind": "nature",
+   "title": "Onsen afternoon",
+   "day": "2027-03-25",
+   "startMin": 870,
+   "durationMin": 180,
+   "orderKey": "0024",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "ryokan"
+  },
+  "i25": {
+   "id": "i25",
+   "kind": "transit",
+   "title": "Hikari to Kyoto",
+   "day": "2027-03-26",
+   "startMin": 630,
+   "durationMin": 120,
+   "orderKey": "0025",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "kyotostn",
+   "bookingId": "b-hikari"
+  },
+  "i26": {
+   "id": "i26",
+   "kind": "nature",
+   "title": "Fushimi Inari hike",
+   "day": "2027-03-26",
+   "startMin": 840,
+   "durationMin": 150,
+   "orderKey": "0026",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "inari",
+   "notes": "Go past the first crowd; the summit is about 2 h round trip."
+  },
+  "i27": {
+   "id": "i27",
+   "kind": "stay",
+   "title": "Check in, Machiya",
+   "day": "2027-03-26",
+   "startMin": 1020,
+   "durationMin": 30,
+   "orderKey": "0027",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "machiya"
+  },
+  "i28": {
+   "id": "i28",
+   "kind": "food",
+   "title": "Pontocho dinner",
+   "day": "2027-03-26",
+   "startMin": 1140,
+   "durationMin": 120,
+   "orderKey": "0028",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "pontocho"
+  },
+  "i29": {
+   "id": "i29",
+   "kind": "culture",
+   "title": "Kiyomizu-dera early",
+   "day": "2027-03-27",
+   "startMin": 480,
+   "durationMin": 90,
+   "orderKey": "0029",
+   "locked": false,
+   "status": "planned",
+   "votes": [
+    "m1",
+    "m4"
+   ],
+   "createdBy": "m1",
+   "placeId": "kiyomizu"
+  },
+  "i30": {
+   "id": "i30",
+   "kind": "food",
+   "title": "Nishiki Market lunch",
+   "day": "2027-03-27",
+   "startMin": 720,
+   "durationMin": 75,
+   "orderKey": "0030",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "nishiki"
+  },
+  "i31": {
+   "id": "i31",
+   "kind": "culture",
+   "title": "Tea ceremony",
+   "day": "2027-03-27",
+   "startMin": 900,
+   "durationMin": 60,
+   "orderKey": "0031",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "teahouse",
+   "bookingId": "b-tea"
+  },
+  "i32": {
+   "id": "i32",
+   "kind": "nature",
+   "title": "Arashiyama at sunrise",
+   "day": "2027-03-28",
+   "startMin": 450,
+   "durationMin": 120,
+   "orderKey": "0032",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "arashiyama"
+  },
+  "i33": {
+   "id": "i33",
+   "kind": "culture",
+   "title": "Tenryu-ji garden",
+   "day": "2027-03-28",
+   "startMin": 600,
+   "durationMin": 75,
+   "orderKey": "0033",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "tenryuji"
+  },
+  "i34": {
+   "id": "i34",
+   "kind": "culture",
+   "title": "Kinkaku-ji",
+   "day": "2027-03-28",
+   "startMin": 840,
+   "durationMin": 90,
+   "orderKey": "0034",
+   "locked": false,
+   "status": "planned",
+   "votes": [
+    "m1",
+    "m2",
+    "m3"
+   ],
+   "createdBy": "m1",
+   "placeId": "kinkaku"
+  },
+  "i35": {
+   "id": "i35",
+   "kind": "transit",
+   "title": "Train to Nara",
+   "day": "2027-03-29",
+   "startMin": 540,
+   "durationMin": 45,
+   "orderKey": "0035",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "narastn"
+  },
+  "i36": {
+   "id": "i36",
+   "kind": "culture",
+   "title": "Todai-ji",
+   "day": "2027-03-29",
+   "startMin": 615,
+   "durationMin": 90,
+   "orderKey": "0036",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "todaiji"
+  },
+  "i37": {
+   "id": "i37",
+   "kind": "nature",
+   "title": "Deer in Nara Park",
+   "day": "2027-03-29",
+   "startMin": 720,
+   "durationMin": 90,
+   "orderKey": "0037",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "narapark"
+  },
+  "i38": {
+   "id": "i38",
+   "kind": "nature",
+   "title": "Philosopher's Path walk",
+   "day": "2027-03-30",
+   "startMin": 540,
+   "durationMin": 90,
+   "orderKey": "0038",
+   "locked": false,
+   "status": "planned",
+   "votes": [
+    "m2"
+   ],
+   "createdBy": "m1",
+   "placeId": "philo"
+  },
+  "i39": {
+   "id": "i39",
+   "kind": "transit",
+   "title": "Train to Osaka",
+   "day": "2027-03-30",
+   "startMin": 780,
+   "durationMin": 45,
+   "orderKey": "0039",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "namba"
+  },
+  "i40": {
+   "id": "i40",
+   "kind": "stay",
+   "title": "Check in, Namba",
+   "day": "2027-03-30",
+   "startMin": 900,
+   "durationMin": 30,
+   "orderKey": "0040",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "namba"
+  },
+  "i41": {
+   "id": "i41",
+   "kind": "food",
+   "title": "Dotonbori street food",
+   "day": "2027-03-30",
+   "startMin": 1140,
+   "durationMin": 120,
+   "orderKey": "0041",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "dotonbori"
+  },
+  "i42": {
+   "id": "i42",
+   "kind": "culture",
+   "title": "Osaka Castle",
+   "day": "2027-03-31",
+   "startMin": 600,
+   "durationMin": 120,
+   "orderKey": "0042",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "castle"
+  },
+  "i43": {
+   "id": "i43",
+   "kind": "food",
+   "title": "Kuromon Market lunch",
+   "day": "2027-03-31",
+   "startMin": 780,
+   "durationMin": 75,
+   "orderKey": "0043",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "kuromon"
+  },
+  "i44": {
+   "id": "i44",
+   "kind": "nightlife",
+   "title": "Shinsekai at night",
+   "day": "2027-03-31",
+   "startMin": 1140,
+   "durationMin": 150,
+   "orderKey": "0044",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "shinsekai"
+  },
+  "i45": {
+   "id": "i45",
+   "kind": "transit",
+   "title": "Nozomi to Hiroshima",
+   "day": "2027-04-01",
+   "startMin": 480,
+   "durationMin": 90,
+   "orderKey": "0045",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "hiroshima",
+   "bookingId": "b-hiroshima"
+  },
+  "i46": {
+   "id": "i46",
+   "kind": "culture",
+   "title": "Peace Memorial Park",
+   "day": "2027-04-01",
+   "startMin": 630,
+   "durationMin": 120,
+   "orderKey": "0046",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "peace"
+  },
+  "i47": {
+   "id": "i47",
+   "kind": "culture",
+   "title": "Miyajima and the floating torii",
+   "day": "2027-04-01",
+   "startMin": 810,
+   "durationMin": 180,
+   "orderKey": "0047",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "miyajima"
+  },
+  "i48": {
+   "id": "i48",
+   "kind": "food",
+   "title": "Okonomiyaki dinner",
+   "day": "2027-04-01",
+   "startMin": 1080,
+   "durationMin": 75,
+   "orderKey": "0048",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "okonomi"
+  },
+  "i49": {
+   "id": "i49",
+   "kind": "sights",
+   "title": "Universal Studios Japan",
+   "day": "2027-04-02",
+   "startMin": 540,
+   "durationMin": 480,
+   "orderKey": "0049",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m3",
+   "placeId": "usj",
+   "bookingId": "b-usj"
+  },
+  "i50": {
+   "id": "i50",
+   "kind": "sights",
+   "title": "Umeda Sky Building at dusk",
+   "day": "2027-04-02",
+   "startMin": 1080,
+   "durationMin": 90,
+   "orderKey": "0050",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m2",
+   "placeId": "umeda"
+  },
+  "i51": {
+   "id": "i51",
+   "kind": "shopping",
+   "title": "Shinsaibashi shopping",
+   "day": "2027-04-03",
+   "startMin": 660,
+   "durationMin": 180,
+   "orderKey": "0051",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "shinsaibashi"
+  },
+  "i52": {
+   "id": "i52",
+   "kind": "food",
+   "title": "Farewell dinner",
+   "day": "2027-04-03",
+   "startMin": 1140,
+   "durationMin": 150,
+   "orderKey": "0052",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "dotonbori"
+  },
+  "i53": {
+   "id": "i53",
+   "kind": "food",
+   "title": "Kuromon brunch",
+   "day": "2027-04-04",
+   "startMin": 810,
+   "durationMin": 75,
+   "orderKey": "0053",
+   "locked": false,
+   "status": "planned",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "kuromon"
+  },
+  "i54": {
+   "id": "i54",
+   "kind": "transit",
+   "title": "NH 8 departs Kansai",
+   "day": "2027-04-04",
+   "startMin": 1050,
+   "durationMin": 45,
+   "orderKey": "0054",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m1",
+   "placeId": "kix",
+   "bookingId": "b-nh8"
+  },
+  "i55": {
+   "id": "i55",
+   "kind": "transit",
+   "title": "UA 34 departs Kansai",
+   "day": "2027-04-04",
+   "startMin": 1150,
+   "durationMin": 45,
+   "orderKey": "0055",
+   "locked": true,
+   "status": "booked",
+   "votes": [],
+   "createdBy": "m3",
+   "placeId": "kix",
+   "bookingId": "b-ua34"
+  },
+  "i56": {
+   "id": "i56",
+   "kind": "food",
+   "title": "Ramen Street",
+   "day": null,
+   "startMin": null,
+   "durationMin": 60,
+   "orderKey": "0056",
+   "locked": false,
+   "status": "idea",
+   "votes": [
+    "m1",
+    "m2",
+    "m3",
+    "m4"
+   ],
+   "createdBy": "m1",
+   "placeId": "ramenst",
+   "city": "Tokyo"
+  },
+  "i57": {
+   "id": "i57",
+   "kind": "nature",
+   "title": "Meguro River cherry blossoms",
+   "day": null,
+   "startMin": null,
+   "durationMin": 90,
+   "orderKey": "0057",
+   "locked": false,
+   "status": "idea",
+   "votes": [
+    "m2",
+    "m4"
+   ],
+   "createdBy": "m1",
+   "placeId": "nakameguro",
+   "city": "Tokyo",
+   "notes": "Peak bloom is usually late March."
+  },
+  "i58": {
+   "id": "i58",
+   "kind": "food",
+   "title": "Kobe beef day trip",
+   "day": null,
+   "startMin": null,
+   "durationMin": 300,
+   "orderKey": "0058",
+   "locked": false,
+   "status": "idea",
+   "votes": [
+    "m1",
+    "m3"
+   ],
+   "createdBy": "m3",
+   "city": "Osaka"
+  },
+  "i59": {
+   "id": "i59",
+   "kind": "sights",
+   "title": "Kaiyukan Aquarium",
+   "day": null,
+   "startMin": null,
+   "durationMin": 150,
+   "orderKey": "0059",
+   "locked": false,
+   "status": "idea",
+   "votes": [
+    "m4"
+   ],
+   "createdBy": "m4",
+   "placeId": "kaiyukan",
+   "city": "Osaka"
+  },
+  "i60": {
+   "id": "i60",
+   "kind": "shopping",
+   "title": "Pokemon Center",
+   "day": null,
+   "startMin": null,
+   "durationMin": 60,
+   "orderKey": "0060",
+   "locked": false,
+   "status": "idea",
+   "votes": [
+    "m3"
+   ],
+   "createdBy": "m3",
+   "city": "Tokyo"
+  },
+  "i61": {
+   "id": "i61",
+   "kind": "food",
+   "title": "Fushimi sake district",
+   "day": null,
+   "startMin": null,
+   "durationMin": 120,
+   "orderKey": "0061",
+   "locked": false,
+   "status": "idea",
+   "votes": [],
+   "createdBy": "m1",
+   "city": "Kyoto"
+  },
+  "i62": {
+   "id": "i62",
+   "kind": "note",
+   "title": "Buy Suica cards",
+   "day": null,
+   "startMin": null,
+   "durationMin": 15,
+   "orderKey": "0062",
+   "locked": false,
+   "status": "idea",
+   "votes": [],
+   "createdBy": "m1",
+   "city": "Anywhere"
+  }
+ },
+ "legs": {
+  "i11>i12": {
+   "mode": "walk",
+   "minutes": 32,
+   "source": "google",
+   "note": "2.3 km on foot"
+  },
+  "i3>i4": {
+   "mode": "train",
+   "minutes": 85,
+   "source": "ai",
+   "note": "Narita Express to Tokyo (53 min), then a 15 min taxi to Shiodome",
+   "simulated": true
+  },
+  "i53>i54": {
+   "mode": "train",
+   "minutes": 50,
+   "source": "ai",
+   "note": "Nankai Rapi:t from Namba (about 40 min) plus the walk",
+   "simulated": true
+  }
+ }
+}
