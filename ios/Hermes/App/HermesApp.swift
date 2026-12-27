@@ -46,8 +46,8 @@ struct RootView: View {
                 default: break
                 }
             }
-            // A locked phone can't serve a computer that's in the middle of editing.
-            .onChange(of: model.link.isOn && model.link.computers > 0) { _, busy in
+            // A locked phone can't serve a computer that's in the middle of editing, or play your flights.
+            .onChange(of: (model.link.isOn && model.link.computers > 0) || model.playing) { _, busy in
                 UIApplication.shared.isIdleTimerDisabled = busy
             }
     }

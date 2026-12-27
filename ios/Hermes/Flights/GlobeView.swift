@@ -149,14 +149,20 @@ final class Pilot: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
     private var plane: PlanePoint?
     private var planeWay: (way: FlightWay, km: Double)?
     private var planeStart: CFTimeInterval = 0
-    /// The line being flown in a replay.
-    private var trail: MKPolyline?
+    /// The lines flown so far in a replay, the last one still being drawn, and the airports seen.
+    private var trails: [MKPolyline] = []
+    private var trailEnd = 0.0
     private var trailWay = FlightWay(Spot(lat: 0, lon: 0), Spot(lat: 0, lon: 0))
+    private var pins: [String: [Point]] = [:]
     /// How each group of lines is drawn, and whether it's the glow under them.
     private var looks: [ObjectIdentifier: (LineLook, glow: Bool)] = [:]
-    private var trailRenderer: MKPolylineRenderer?
-    private var trailStart: CFTimeInterval = 0
-    private var trailIndex = -1
+    private var playing = -1
+    private var playedTo = 0.0
+    private var landed = false
+    private var finished = false
+    /// It starts once the camera is there, and follows a scrub for a moment even when it's paused.
+    private var holdUntil: CFTimeInterval = 0
+    private var chaseUntil: CFTimeInterval = 0
 
     private var holder: GlobeHolder? { map?.superview as? GlobeHolder }
 
@@ -239,7 +245,8 @@ final class Pilot: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
     }
 
     func set(replay new: Replay?) {
-        guard new !== replay else { return }
+        // Back from another tab, it carries on.
+        guard new !== replay else { if new != nil { wake() }; return }
         if let holder, holder.covered.right > 0 || holder.map.bounds.width < holder.bounds.width {
             // The map changes size with the panel gone, so it's faded across.
             UIView.transition(with: holder, duration: 0.5, options: [.transitionCrossDissolve, .allowUserInteraction]) {}
@@ -247,14 +254,8 @@ final class Pilot: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         replay = new
         holder?.stays = new != nil
         move = nil
-        trail = nil; trailRenderer = nil; trailIndex = -1
-        if let new {
-            clear()
-            if let first = new.ends.first {
-                fly(to: Shot(at: first.0, distance: whole * 0.6), length: 1)
-                trailStart = CACurrentMediaTime() + 1.1
-            }
-        } else {
+        playing = -1
+        if new == nil {
             draw()
             frame(animated: true)
         }
@@ -267,6 +268,7 @@ final class Pilot: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         map.removeAnnotations(map.annotations)
         looks = [:]
         plane = nil; planeWay = nil
+        trails = []; pins = [:]
     }
 
     private func draw() {
@@ -376,6 +378,7 @@ final class Pilot: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
 
     private func held() {
         touched = CACurrentMediaTime()
+        chaseUntil = 0
         move = nil
         framed = false
     }
@@ -436,50 +439,102 @@ final class Pilot: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
         if hypot(b.x - a.x, b.y - a.y) > 0.01 { v.turn(atan2(b.y - a.y, b.x - a.x)) }
     }
 
-    /// One step of the replay. False once it's over or paused.
+    /// One step of the replay: moves it on, then shows that moment, however far it is from the last one.
     private func play(_ r: Replay, _ now: CFTimeInterval, _ dt: Double) -> Bool {
         guard let map else { return false }
-        if r.paused { trailStart += dt; return true }
-        if r.done { return false }
-        guard now >= trailStart else { return true }
-        let (a, b) = r.ends[r.index]
-        if trailIndex != r.index {
-            trailIndex = r.index
-            let f = r.flights[r.index]
-            let t = line(a, b)
-            trail = t
-            trailWay = FlightWay(a, b)
-            map.addOverlay(t, level: .aboveLabels)
-            if plane == nil { let p = PlanePoint(a); plane = p; map.addAnnotation(p) }
-            arrive(f.from, a)
+        if playing != r.version {
+            playing = r.version
+            clear()
+            playedTo = r.time; landed = false; finished = false
+            holder?.stays = true
+            fly(to: Shot(at: lowered(r.line.ends[0].from, from: whole * 0.6), distance: whole * 0.6), length: 1)
+            holdUntil = now + 1.2
         }
-        let t = min(1, (now - trailStart) / r.pace), e = t * t * (3 - 2 * t)
-        trailRenderer?.strokeEnd = e
-        if let plane { put(plane, at: e, way: trailWay) }
-        // The camera trails after the plane, nearer for a short hop.
-        if move == nil, let s = shot {
-            let k = 1 - exp(-dt * max(2.2, 1.6 / r.pace))
-            // Not too near: the ground there takes time to load, and the globe is the point.
-            let want = max(whole * 0.5, distance(showing: r.kms[r.index]))
-            look(Shot(at: along(s.at, along(a, b, min(1, e + 0.15)), k), distance: s.distance + (want - s.distance) * k * 0.35))
+        if r.time != playedTo {
+            // Scrubbed or skipped.
+            holdUntil = 0
+            chaseUntil = now + 1.5
+            move = nil
         }
-        if t >= 1 {
-            arrive(r.flights[r.index].to, b)
-            trailRenderer?.strokeEnd = 1
-            r.landed()
-            trailStart = now + (r.pace > 1 ? 0.25 : 0.02)
-            if r.done {
-                if let plane { map.removeAnnotation(plane); self.plane = nil }
-                fly(to: Shot(at: along(a, b, 1), distance: whole), length: 2)
+        if r.running, now >= holdUntil {
+            r.advance(dt)
+            // Changing it can make SwiftUI catch up, and close this replay before the next line.
+            guard replay === r, playing == r.version else { return true }
+        }
+        playedTo = r.time
+
+        let m = r.line.at(r.time), (a, b) = r.line.ends[m.index]
+        let e = m.part * m.part * (3 - 2 * m.part)
+        if trails.count != m.index + 1 || trails.isEmpty {
+            if trails.count > m.index + 1 {
+                map.removeOverlays(Array(trails[(m.index + 1)...]))
+                trails.removeSubrange((m.index + 1)...)
+            } else {
+                draw(trails.last, to: 1)
+                let new = r.line.ends[trails.count...m.index].map { line($0.from, $0.to) }
+                trails += new
+                map.addOverlays(new, level: .aboveLabels)
             }
+            trailWay = FlightWay(a, b)
+            trailEnd = -1
+            see(r.line.airports(at: m), r)
+        } else if m.landed != landed {
+            see(r.line.airports(at: m), r)
+        }
+        landed = m.landed
+        if e != trailEnd { trailEnd = e; draw(trails.last, to: e) }
+
+        if r.done != finished {
+            finished = r.done
+            if finished {
+                if let plane { map.removeAnnotation(plane); self.plane = nil }
+                fly(to: Shot(at: b, distance: whole), length: 2.4)
+                holder?.show(radius: radius(from: whole), animated: false)
+            }
+            // The whole Earth sits clear of the controls; any nearer, it fills the screen.
+            UIView.animate(withDuration: finished ? 2.4 : 0.6, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+                self.holder?.stays = !self.finished
+                self.holder?.layoutIfNeeded()
+            }
+        }
+        guard !r.done else { return true }
+        if plane == nil { let p = PlanePoint(a); plane = p; map.addAnnotation(p) }
+        if let plane { put(plane, at: e, way: trailWay) }
+
+        // The camera trails after the plane, nearer for a short hop, unless a finger is turning the globe.
+        if move == nil, now < chaseUntil || (r.running && now - touched > 2.5), let s = shot {
+            let k = 1 - exp(-dt * (now < chaseUntil ? 6 : max(2, 1.6 * r.speed / r.line.lengths[m.index])))
+            // Not too near: the ground there takes time to load, and the globe is the point.
+            let want = max(whole * 0.5, distance(showing: r.line.kms[m.index]))
+            let far = s.distance + (want - s.distance) * k * 0.35
+            look(Shot(at: along(s.at, lowered(along(a, b, min(1, e + 0.12)), from: far), k), distance: far))
         }
         return true
     }
 
-    private func arrive(_ code: String, _ at: Spot) {
-        guard let map, !map.annotations.contains(where: { ($0 as? Point)?.dot.code == code }) else { return }
-        let d = GlobeScene.Dot(code: code, spot: at, visits: 1, lit: true)
-        map.addAnnotations([Point(d, rank: 0, label: false), Point(d, rank: map.annotations.count, label: true)])
+    private func draw(_ t: MKPolyline?, to end: Double) {
+        guard let t, let r = map?.renderer(for: t) as? MKPolylineRenderer else { return }
+        r.strokeEnd = end
+    }
+
+    /// Where to look so a place shows above the controls at the bottom, not behind them.
+    private func lowered(_ s: Spot, from d: Double) -> Spot {
+        guard let c = holder?.covered else { return s }
+        let up = max(0, Double(c.bottom - c.top) / 2)
+        return Spot(lat: max(-80, s.lat - min(0.35, up * d / (focal * Self.earth)) * 180 / .pi), lon: s.lon)
+    }
+
+    /// Exactly these airports are on the globe.
+    private func see(_ codes: Set<String>, _ r: Replay) {
+        guard let map else { return }
+        for (c, p) in pins where !codes.contains(c) { map.removeAnnotations(p); pins[c] = nil }
+        for c in codes.sorted() where pins[c] == nil {
+            guard let spot = r.log.airport(c)?.spot else { continue }
+            let d = GlobeScene.Dot(code: c, spot: spot, visits: 1, lit: true)
+            let p = [Point(d, rank: 0, label: false), Point(d, rank: pins.count, label: true)]
+            pins[c] = p
+            map.addAnnotations(p)
+        }
     }
 
     /// Airports round the back of the Earth stay out of sight: MapKit draws them in the sky beside it.
@@ -504,8 +559,7 @@ final class Pilot: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
             r.strokeColor = UIColor(hex: 0x5CC8FF)
             r.lineWidth = 2.6
             r.lineCap = .round
-            r.strokeEnd = 0
-            trailRenderer = r
+            r.strokeEnd = t === trails.last ? max(0, trailEnd) : 1
             return r
         }
         guard let l = overlay as? MKMultiPolyline, let (look, glow) = looks[ObjectIdentifier(l)] else { return MKOverlayRenderer(overlay: overlay) }

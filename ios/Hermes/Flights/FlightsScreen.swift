@@ -4,13 +4,16 @@ import HermesSync
 
 /// Everywhere you've flown: a globe you can turn, and a panel with your flights, airports and passport.
 ///
-/// Closed, the panel slides up over the globe. Open, it stands beside it; half open, each gets a page.
+/// Closed or upright, the panel slides up over the globe. On a wide screen it stands beside it; half open, each gets a page.
 struct FlightsScreen: View {
     @Environment(AppModel.self) private var model
     @AppStorage("globeStyle") private var style = GlobeStyle.satellite
     @Environment(\.colorScheme) private var scheme
     @State private var ui = FlightsUI()
     @State private var drag: CGFloat = 0
+    /// How tall the replay's controls are.
+    @State private var bar: CGFloat = 190
+    @AppStorage("replaySpeed") private var speed = 1.0
 
     /// Whether its tab is in front: a globe nobody sees needn't turn.
     var showing: Bool
@@ -20,7 +23,7 @@ struct FlightsScreen: View {
     var body: some View {
         PostureReader { posture, _ in
             GeometryReader { geo in
-                let fit = Fit(posture, size: geo.size, safe: geo.safeAreaInsets, stop: ui.panel, drag: drag)
+                let fit = Fit(posture, size: geo.size, safe: geo.safeAreaInsets, stop: ui.panel, drag: drag, bar: bar)
                 ZStack(alignment: fit.alignment) {
                     Color.black.ignoresSafeArea()
                     globe(fit)
@@ -28,16 +31,20 @@ struct FlightsScreen: View {
                     controls(fit)
                     panel(fit)
                         .frame(width: fit.panel.width, height: fit.panel.height + fit.below)
-                        .offset(y: fit.below)
+                        // It reaches the edge of the screen without making everything else here taller.
+                        .frame(height: fit.panel.height, alignment: .top)
                         .opacity(ui.replay == nil ? 1 : 0)
                         .offset(ui.replay == nil ? .zero : fit.away)
                         .allowsHitTesting(ui.replay == nil)
                         .accessibilityHidden(ui.replay != nil)
                     if let r = ui.replay {
-                        ReplayBar(replay: r, log: book.log) { withAnimation(.smooth) { ui.replay = nil } }
-                            .padding(16)
-                            .frame(maxWidth: 440)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        // Held like a book, it keeps to one page.
+                        let book = posture == .halfOpen(sideBySide: true)
+                        ReplayBar(replay: r, wide: geo.size.width >= 560 && !book) { withAnimation(.smooth) { ui.replay = nil } }
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded() } action: { bar = $0 }
+                            .padding(12)
+                            .frame(maxWidth: book ? fit.panel.width : 720)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: book ? .bottomTrailing : .bottom)
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     UndoToast(book: book)
@@ -46,6 +53,8 @@ struct FlightsScreen: View {
                         .padding(.trailing, ui.replay == nil ? fit.beside + 68 : 12)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
+                // Left to itself, the tab bar goes by the sky and turns grey over a light panel.
+                .toolbarColorScheme(fit.underTabs && ui.replay == nil ? scheme : .dark, for: .tabBar)
             }
         }
         .sheet(item: $ui.sheet) { FlightSheetView(sheet: $0) }
@@ -100,6 +109,7 @@ struct FlightsScreen: View {
                 if book.stats(year: ui.year).count > 0 {
                     Button {
                         guard let r = Replay(log: book.log, year: ui.year) else { return }
+                        r.speed = speed
                         withAnimation(.smooth) { ui.path = []; ui.replay = r }
                     } label: { GlobeButton(symbol: "play.fill") }
                         .accessibilityLabel("Play your flights")
@@ -163,17 +173,19 @@ struct FlightsScreen: View {
         var beside: CGFloat { alignment == .trailing ? panel.width : 0 }
         /// How far it reaches past the safe area, to the edge of the screen.
         var below: CGFloat = 0
+        /// The tab bar is at the bottom, over the panel, rather than down the side.
+        var underTabs: Bool { below > 50 && beside == 0 }
         private var size = CGSize.zero
 
-        init(_ posture: Posture, size: CGSize, safe: EdgeInsets, stop: PanelStop, drag: CGFloat) {
+        init(_ posture: Posture, size: CGSize, safe: EdgeInsets, stop: PanelStop, drag: CGFloat, bar: CGFloat) {
             self.size = size
             below = safe.bottom
-            open = UIEdgeInsets(top: safe.top, left: 0, bottom: safe.bottom + 90, right: 0)
+            open = UIEdgeInsets(top: safe.top, left: 0, bottom: safe.bottom + bar + 12, right: 0)
             covered = UIEdgeInsets(top: safe.top, left: 0, bottom: safe.bottom, right: 0)
             switch posture {
-            case .compact:
+            // Upright, side by side would leave each of them half a screen.
+            case .compact, .open where size.height > size.width:
                 slides = true
-                open.bottom = safe.bottom + 180
                 let h = min(height(.full), max(height(.low) - 20, height(stop) - drag))
                 panel = CGSize(width: size.width, height: h)
                 away = CGSize(width: 0, height: h)
@@ -360,52 +372,6 @@ private struct PanelScroll: ViewModifier {
                 if pull == 1, ui.panel != .full { withAnimation(.snappy(duration: 0.32)) { ui.panel = .full } }
                 if pull == -1, ui.panel == .full { withAnimation(.snappy(duration: 0.32)) { ui.panel = .half } }
             }
-    }
-}
-
-// MARK: - The replay's counters
-
-private struct ReplayBar: View {
-    @Bindable var replay: Replay
-    let log: FlightLog
-    let close: () -> Void
-    @AppStorage(Dist.key) private var unit = Dist.standard
-
-    var body: some View {
-        let f = replay.flights[replay.index], flown = replay.done ? replay.flights.count : replay.index + 1
-        VStack(spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(f.from) → \(f.to)")
-                    .font(.title3.bold().monospaced())
-                Spacer()
-                Text(Fmt.monthYear(f.date))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            HStack {
-                number(flown, flown == 1 ? "flight" : "flights")
-                number(replay.airports, replay.airports == 1 ? "airport" : "airports")
-                number(Int(unit.from(km: replay.km)), unit.long)
-            }
-            HStack(spacing: 10) {
-                if !replay.done {
-                    Button { replay.paused.toggle() } label: { Label(replay.paused ? "Play" : "Pause", systemImage: replay.paused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity) }
-                }
-                Button(action: close) { Text("Done").frame(maxWidth: .infinity) }
-            }
-            .buttonStyle(.glass)
-        }
-        .padding(18)
-        .glassEffect(.regular, in: .rect(cornerRadius: 26))
-        .environment(\.colorScheme, .dark)
-    }
-
-    private func number(_ n: Int, _ what: String) -> some View {
-        VStack(spacing: 0) {
-            Text(n.formatted()).font(.title2.weight(.semibold).monospacedDigit())
-            Text(what).font(.caption).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 

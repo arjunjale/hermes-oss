@@ -89,6 +89,8 @@ final class AppModel {
     let flights = FlightBook()
     /// Flights from a file that was opened with Hermes, for the flights screen to show.
     var openedFlights: Findings?
+    /// The globe is playing flights back, so the screen stays on.
+    var playing = false
     /// Editing a trip from a computer on the same Wi-Fi.
     let link = TripLink(loadKeys: { id in
         Keychain.token(for: "link:\(id)").flatMap { try? JSONDecoder().decode(LinkKeys.self, from: Data($0.utf8)) }

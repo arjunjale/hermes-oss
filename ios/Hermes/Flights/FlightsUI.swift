@@ -153,35 +153,54 @@ struct GlobeScene: Equatable {
 /// Your flights in the order you took them, for the globe to fly through.
 @Observable
 final class Replay {
-    let flights: [LoggedFlight]
-    let ends: [(Spot, Spot)]
-    let kms: [Double]
-    /// How long each takes, in seconds: quicker the more there are.
-    let pace: Double
+    @ObservationIgnored let log: FlightLog
+    private(set) var line: FlightReplay
+    /// Only these; empty for all of them.
+    private(set) var years: Set<Int>
+    /// Goes up when it's a different set of flights.
+    private(set) var version = 0
+    /// Where it's got to. This changes on every frame, so only small views should read it.
+    private(set) var time = 0.0
     /// The flight in the air.
     private(set) var index = 0
-    private(set) var km = 0.0
-    private(set) var airports = 0
     private(set) var done = false
     var paused = false
+    /// A finger is on the timeline.
+    var scrubbing = false
+    var speed = 1.0
 
-    @ObservationIgnored private var been: Set<String> = []
+    static let speeds = [0.5, 1, 2, 4]
 
     init?(log: FlightLog, year: Int?) {
-        let s = log.stats(year: year)
-        guard !s.flights.isEmpty else { return nil }
-        flights = s.flights
-        ends = s.flights.map { (log.airport($0.from)!.spot, log.airport($0.to)!.spot) }
-        kms = s.flights.map(log.km)
-        pace = min(2.4, max(0.22, 48 / Double(s.flights.count)))
-        been = [flights[0].from]
-        airports = 1
+        let years = Set([year].compactMap { $0 })
+        guard let l = FlightReplay(log: log, years: years) else { return nil }
+        self.log = log; self.years = years; line = l
     }
 
-    func landed() {
-        been.insert(flights[index].from); been.insert(flights[index].to)
-        airports = been.count
-        km += kms[index]
-        if index + 1 < flights.count { index += 1 } else { done = true }
+    var running: Bool { !paused && !scrubbing && !done }
+    var flight: LoggedFlight { line.flights[index] }
+
+    func advance(_ seconds: Double) { go(to: time + seconds * speed) }
+
+    func go(to t: Double) {
+        time = min(line.total, max(0, t))
+        let i = line.at(time).index, end = time >= line.total
+        if i != index { index = i }
+        if end != done { done = end }
+    }
+
+    func next() { go(to: line.next(after: time)) }
+    func previous() { go(to: line.previous(before: time)) }
+
+    /// Adds or takes away a year and starts over; nil goes back to all of them.
+    func pick(_ year: Int?) {
+        var y = years
+        if let year { y.formSymmetricDifference([year]) } else { y = [] }
+        if y.count == log.years().count { y = [] }
+        guard let l = FlightReplay(log: log, years: y) else { return }
+        years = y; line = l
+        version += 1
+        paused = false
+        time = 0; index = 0; done = false
     }
 }

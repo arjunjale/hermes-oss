@@ -130,7 +130,7 @@ For server trips, people and roles, trip settings, share links, the PDF and the 
 
 The **Flights** tab keeps every flight you've been on, and shows them on a globe.
 
-- **The globe**: spin it with a finger, or leave it and it turns by itself. Routes you fly more are thicker and brighter, and flights still to come are dashed. Tap an airport or a route for its page. The globe button switches between the globe, a globe with names and a flat map, and **▶** plays your flights in order.
+- **The globe**: spin it with a finger, or leave it and it turns by itself. Routes you fly more are thicker and brighter, and flights still to come are dashed. Tap an airport or a route for its page. The globe button switches between the globe, a globe with names and a flat map, and **▶** plays your flights in order. While they play, drag the timeline to any moment, step a flight at a time, change the speed, or pick which years to play.
 - **Flights**: by year, with a search that takes places, airlines, planes, seats and dates, and things like `longest this year` or `via Oslo`.
 - **Airports**: every airport you've been to, how often and since when.
 - **Passport**: distance, time in the air, flights by year and weekday, longest and shortest, a stamp for each country, and your top airports, routes, airlines, planes and seats. Turn it over for the back. The menu at the top shows one year at a time. Each card can be shared as a picture.

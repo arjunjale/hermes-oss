@@ -219,6 +219,60 @@ private func flight(_ from: String, _ to: String, _ date: String, _ dep: String?
     }
 }
 
+@Suite("playing flights back") struct FlightReplayTests {
+    private var log: FlightLog {
+        var l = FlightLog()
+        l.flights = [
+            flight("SFO", "LAS", "2017-06-11", "09:00", "10:30"),
+            flight("LAS", "SFO", "2017-06-14", "09:00", "10:30"),
+            flight("SFO", "SIN", "2019-03-01", "09:00", "18:00"),
+            flight("SIN", "HND", "2021-05-01", "09:00", "17:00"),
+            // Not flown yet, and somewhere unknown.
+            flight("HND", "SFO", "2028-01-01", "09:00", "10:00"),
+            flight("SFO", "ZZZ", "2018-01-01", "09:00", "10:00"),
+        ]
+        return l
+    }
+
+    @Test func oneAfterAnother() throws {
+        let r = try #require(FlightReplay(log: log, now: now))
+        #expect(r.flights.map(\.to) == ["LAS", "SFO", "SIN", "HND"])
+        #expect(r.starts[0] == 0 && zip(r.starts, r.starts.dropFirst()).allSatisfy { $1 - $0 > 2.5 })
+        // Long ones take longer, none too long.
+        #expect(r.lengths[2] > r.lengths[0] && r.lengths.allSatisfy { $0 >= 2.4 && $0 <= 5 })
+        #expect(abs(r.total - (r.lengths.reduce(0, +) + 4 * FlightReplay.rest)) < 1e-9)
+    }
+
+    @Test func anyMoment() throws {
+        let r = try #require(FlightReplay(log: log, now: now))
+        #expect(r.at(0) == .init(index: 0, part: 0) && r.at(-5) == r.at(0))
+        #expect(r.airports(at: r.at(0)) == ["SFO"] && r.km(at: r.at(0)) == 0)
+        let down = r.at(r.lengths[0] + 0.1)
+        #expect(down == .init(index: 0, part: 1) && r.airports(at: down) == ["SFO", "LAS"])
+        let half = r.at(r.starts[2] + r.lengths[2] / 2)
+        #expect(half.index == 2 && abs(half.part - 0.5) < 1e-9 && r.airports(at: half) == ["SFO", "LAS"])
+        #expect(abs(r.km(at: half) - (r.kms[0] + r.kms[1] + r.kms[2] / 2)) < 1e-6)
+        let end = r.at(r.total + 100)
+        #expect(end == .init(index: 3, part: 1) && r.airports(at: end).count == 4 && abs(r.km(at: end) - r.kms.reduce(0, +)) < 1e-6)
+    }
+
+    @Test func onlySomeYears() throws {
+        let r = try #require(FlightReplay(log: log, years: [2017, 2021], now: now))
+        #expect(r.flights.map(\.to) == ["LAS", "SFO", "HND"])
+        #expect(r.chapters.map(\.year) == [2017, 2021] && r.chapters[0].from == 0 && r.chapters[0].to == r.chapters[1].from && r.chapters[1].to == r.total)
+        // Only what those years saw.
+        #expect(r.airports(at: r.at(0)) == ["SFO"] && r.airports(at: r.at(r.starts[2])) == ["SFO", "LAS", "SIN"])
+        #expect(FlightReplay(log: log, years: [2018], now: now) == nil && FlightReplay(log: FlightLog(), now: now) == nil)
+    }
+
+    @Test func aFlightBackAndForward() throws {
+        let r = try #require(FlightReplay(log: log, now: now))
+        #expect(r.next(after: 0) == r.starts[1] && r.next(after: r.starts[3]) == r.total)
+        // Well into a flight it goes back to its start; just into it, to the one before.
+        #expect(r.previous(before: r.starts[2] + 1.5) == r.starts[2] && r.previous(before: r.starts[2] + 0.2) == r.starts[1] && r.previous(before: 0.1) == 0)
+    }
+}
+
 @Suite("searching flights") struct FlightSearchTests {
     let log: FlightLog = {
         var a = flight("EWR", "OSL", "2026-02-01", "19:00", "08:30", "SK 908"); a.cabin = .business; a.seat = "2A"
