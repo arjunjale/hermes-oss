@@ -85,6 +85,10 @@ final class AppModel {
     var openRequest: TripRef?
 
     let local = LocalTrips()
+    /// Every flight you've been on, whichever trip it was for, or none.
+    let flights = FlightBook()
+    /// Flights from a file that was opened with Hermes, for the flights screen to show.
+    var openedFlights: Findings?
     /// Editing a trip from a computer on the same Wi-Fi.
     let link = TripLink(loadKeys: { id in
         Keychain.token(for: "link:\(id)").flatMap { try? JSONDecoder().decode(LinkKeys.self, from: Data($0.utf8)) }
@@ -220,6 +224,7 @@ final class AppModel {
             }
             unsaved = listed.count { !cache.has($0) }
             matchCopies()
+            followTrips()
             for slug in cache.slugs() { await cache.updateFiles(slug, from: api) }
         }
     }
@@ -437,6 +442,32 @@ final class AppModel {
 
     func reloadLocal() {
         localTrips = local.all()
+        followTrips()
+    }
+
+    /// Keeps the flight log up to date with the flights booked in your trips, here and on the server.
+    func followTrips() {
+        guard UserDefaults.standard.object(forKey: "flightsFromTrips") as? Bool ?? true else {
+            flights.follow([])
+            return
+        }
+        let server = cache.map { c in c.slugs().compactMap { c.load(slug: $0) }.map { (state: $0.state, me: $0.me.memberId) } } ?? []
+        flights.follow(localTrips.map { (state: $0.state, me: $0.me) } + server)
+    }
+
+    /// With "Keep checking" on: adds the new flights in your calendar, from a few months back to those coming up.
+    func checkCalendar() async {
+        let d = UserDefaults.standard
+        guard d.bool(forKey: "calendarAutoCheck"), CalendarReader.allowed else { return }
+        let last = d.double(forKey: "calendarChecked"), now = Date()
+        guard now.timeIntervalSince1970 - last > 3600 else { return }
+        d.set(now.timeIntervalSince1970, forKey: "calendarChecked")
+        let skip = Set((d.string(forKey: "skippedCalendars") ?? "").split(separator: "\n").map(String.init))
+        let found = await CalendarReader.flights(skipping: skip, from: now.addingTimeInterval(-90 * 86_400), to: now.addingTimeInterval(400 * 86_400)) { _, _, _ in }
+        let log = flights.log
+        // Only the sure ones: nobody's looking.
+        let new = log.compare(log.completed(found)).filter { $0.doubt == nil && $0.state == .new && log.airport($0.flight.from) != nil && log.airport($0.flight.to) != nil }
+        if !new.isEmpty { flights.change("Added \(counted(new.count, "flight")) from your calendar") { $0.add(new) } }
     }
 
     /// Called when a trip screen closes: what it changed shows in the list.
@@ -470,11 +501,24 @@ final class AppModel {
 
     /// A file shared to the app or picked in Files.
     func importFile(_ url: URL) {
+        // Sent from Hermes to Hermes: iOS has already thrown the copy away, and it's all here anyway.
+        let own = FileManager.default.temporaryDirectory.standardizedFileURL.path
+        if url.standardizedFileURL.path.hasPrefix(own), !FileManager.default.fileExists(atPath: url.path) { return }
         let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        defer {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            // iOS hands over a copy in the app's own inbox, and leaves it there.
+            if url.deletingLastPathComponent().lastPathComponent == "Inbox" { try? FileManager.default.removeItem(at: url) }
+        }
         do {
             let data = try Data(contentsOf: url)
-            try importTrip(data: data)
+            do { try importTrip(data: data) } catch let e as TripFileError {
+                // Not a trip: maybe it's flights.
+                guard let f = try? readFlightFile(data, name: url.lastPathComponent), !f.found.isEmpty else {
+                    throw ["csv", "tsv", "eml", "ics"].contains(url.pathExtension.lowercased()) ? TripFileError("There are no flights in \(url.lastPathComponent).") : e
+                }
+                openedFlights = Findings(found: f.found, skipped: f.skipped, from: url.lastPathComponent)
+            }
         } catch let e as TripFileError {
             importError = e.message
         } catch {

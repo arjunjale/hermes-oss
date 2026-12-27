@@ -115,7 +115,7 @@ other people's codes. What you may not change on the server stays as it is there
 - **Getting there**: set the travel between two plans by hand, or (on a server with AI) ask the trip's AI.
 - **Adding hotels and flights**: **+** offers **Plan**, **Hotel** and **Flight**, and the list has an **Add a hotel for 3 nights** row wherever nights have no hotel.
   - **Hotel**: type a name and pick it from Apple Maps, which fills in the address and city. The dates start on the nights that have no hotel. Maps gets what you type and roughly where the trip is that night, to rank what's nearby.
-  - **Flight**: type the number, the airports (a code or a city) and the times. The app knows about 450 airports and their time zones, so this works with no connection; others come from Apple Maps. It works out the arrival date and the airline, and offers the flight back.
+  - **Flight**: type the number, the airports (a code or a city) and the times. The app knows about 1,900 airports and their time zones, so this works with no connection; others come from Apple Maps. It works out the arrival date and the airline, and offers the flight back.
   - **Paste a confirmation**: copy the email, tap **Paste**, and the form fills in. It's read on the phone by plain rules, not AI, so check it against the email. Emails vary, and it leaves blank what it can't tell.
   - To change a flight, open it and tap **Edit flight…**. Its card moves with it.
 - **Adding plans**:
@@ -125,6 +125,51 @@ other people's codes. What you may not change on the server stays as it is there
 - **Offline**: trips on the phone need nothing. Server trips are saved on the phone too; edits made offline are queued and sent when you're back.
 
 For server trips, people and roles, trip settings, share links, the PDF and the admin pages stay in the web app.
+
+## Flights you've taken
+
+The **Flights** tab keeps every flight you've been on, and shows them on a globe.
+
+- **The globe**: spin it with a finger, or leave it and it turns by itself. Routes you fly more are thicker and brighter, and flights still to come are dashed. Tap an airport or a route for its page. The globe button switches between the globe, a globe with names and a flat map, and **▶** plays your flights in order.
+- **Flights**: by year, with a search that takes places, airlines, planes, seats and dates, and things like `longest this year` or `via Oslo`.
+- **Airports**: every airport you've been to, how often and since when.
+- **Passport**: distance, time in the air, flights by year and weekday, longest and shortest, a stamp for each country, and your top airports, routes, airlines, planes and seats. Turn it over for the back. The menu at the top shows one year at a time. Each card can be shared as a picture.
+
+There's no live tracking, and no alerts about delays or cancellations.
+
+### Where the flights come from
+
+Tap **+**. Except for one you type in yourself, you see what was found, and tick what to add, before anything goes in the log.
+
+- **My calendar**: finds flights in the calendars on the phone. It only reads. After that, new flights in your calendar are added when you open Hermes, with Undo. You can turn this off.
+- **My email**: looks for what airlines and booking sites have sent. Emails are opened read-only and read on the phone, and only the flights are kept. Gmail can use **Sign in with Google**, which lets Hermes read mail and nothing else, once you've [set it up](#sign-in-with-google). iCloud, Yahoo, AOL, Fastmail and other IMAP mailboxes (and Gmail without that setup) use an app password. Either way the key is in the Keychain. Outlook doesn't let apps in this way, so for that save the emails as files.
+- **A file, or text you've copied**: exports from Flighty, TripIt, myFlightradar24 and other apps (CSV or JSON), calendar files (`.ics`), saved emails (`.eml`, `.mbox`), or a booking's text. There are also instructions to paste into your own Claude, which can write the file for you.
+- **Type one in**: where from, where to and the day is enough.
+- **Your trips**: flights booked in a trip appear by themselves, and count once they've left.
+
+Emails and events are read by plain rules, not AI. Anything the app isn't sure of is listed apart, under **Check these**.
+
+The log stays on the phone, in one file. **Settings → Flight log** exports it as a spreadsheet, or whole, to bring back later or to another phone.
+
+Distances are great circles between the airports. If a flight has no times, its length is worked out from the distance. The airport list (`AirportTable.swift`) was made by hand and checked against Apple Maps.
+
+### Sign in with Google
+
+Gmail only lets in apps Google knows, so the app needs a client ID. Yours is free, and only your own Google account can use it.
+
+1. Signed in to the Google account whose Gmail you want to look through, open <https://console.cloud.google.com/auth/overview/personal>.
+   This is Google's Personal mode: no review, and no signing in again every week.
+2. Create the project it offers, choose **iOS** as the application type, and enter your bundle identifier (`PRODUCT_BUNDLE_IDENTIFIER` in `Signing.local.xcconfig`).
+3. Turn on the Gmail API for that project: <https://console.cloud.google.com/apis/enableflow;apiid=gmail.googleapis.com>.
+4. Put the client ID in `Signing.local.xcconfig` and build again:
+
+   ```
+   GOOGLE_CLIENT_ID = 1234567890-abcdefg.apps.googleusercontent.com
+   ```
+
+**My email** then shows **Sign in with Google**. The app asks for `gmail.readonly` and nothing more (`HermesSync/GoogleMail.swift`).
+Google lets an app open about 100 emails a minute, so the first look through a big mailbox takes several minutes.
+**Remove this account** also takes the permission back at Google.
 
 ## Signing in to a server (optional)
 
@@ -147,16 +192,20 @@ ios/
     Trips/                   trips list, new trip, settings
     Sharing/                 paste or import a trip, send a copy, share live, edit on a computer, trip and people
     Resources/               the sample trip, and TripFileGuide.md (the instructions for Claude)
+    Flights/                 the Flights tab: globe, lists, pages, passport, finding flights, pictures to share
     Trip/                    the trip: layouts, calendar, list, today, plan, composer, travel, files
     Design/                  category colors and symbols, formatting, posture
   Packages/
     HermesCore/              model types and planning logic, ported from design/src (time, zones, hours,
                              money, settings, model, dayzones, journey, trips), with the web app's tests;
                              the trip file reader and writer (TripFile), the itinerary as text (TripText),
-                             flights (Flights, Airports), reading confirmations (Confirmation)
+                             flights (Flights, Airports), reading confirmations (Confirmation),
+                             the flight log (FlightLog, FlightStats, FlightSearch) and what it's filled from
+                             (FlightEvents, FlightMail, FlightFiles)
     HermesSync/              API client, event stream, TripStore (edit, undo, offline queue, live updates),
                              trips on the phone (LocalTrips), server trips saved on the phone (TripCache),
-                             moving a trip to a server (Publish), editing on a computer (Link, Web)
+                             moving a trip to a server (Publish), editing on a computer (Link, Web),
+                             the flight log's file (FlightBook), reading a mailbox (MailReader, GoogleMail)
   Scripts/build-web.sh       builds the web app into HermesSync, for editing on a computer
 ```
 

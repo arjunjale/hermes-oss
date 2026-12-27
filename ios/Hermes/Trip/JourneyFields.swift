@@ -8,6 +8,8 @@ struct JourneyFields: View {
     let train: Bool
     /// Where it will show, worked out by whoever saves it.
     var footer: String?
+    /// Whether another leg can be added.
+    var connects = true
 
     @Environment(\.timeFormat24) private var h24
     /// The time whose wheel is open.
@@ -34,7 +36,7 @@ struct JourneyFields: View {
                 clock("Arrives", seg, .to) {
                     if seg.to.min != nil { Text(Fmt.day(seg.to.date)).foregroundStyle(.secondary) }
                 }
-                if i == segs.count - 1 {
+                if connects, i == segs.count - 1 {
                     Button { connect(after: seg) } label: { Label("Add a connection", systemImage: "plus") }
                 }
             } header: {

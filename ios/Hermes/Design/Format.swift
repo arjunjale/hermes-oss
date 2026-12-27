@@ -39,7 +39,9 @@ enum Fmt {
     private static let dayMonth = formatter("d MMM")
     private static let dayMonthLong = formatter("EEEE d MMMM")
     private static let dayMonthShort = formatter("EEE d MMM")
-    private static let monthYear = formatter("MMMM yyyy")
+    private static let monthYearLong = formatter("MMMM yyyy")
+    private static let dayMonthYear = formatter("d MMM yyyy")
+    private static let weekdayDayMonthYear = formatter("EEE d MMM yyyy")
 
     /// "Sat 20 Mar"
     static func day(_ d: String) -> String { date(d).map(dayMonthShort.string(from:)) ?? d }
@@ -47,6 +49,17 @@ enum Fmt {
     static func dayLong(_ d: String) -> String { date(d).map(dayMonthLong.string(from:)) ?? d }
     /// "20 Mar"
     static func shortDate(_ d: String) -> String { date(d).map(dayMonth.string(from:)) ?? d }
+    /// "20 Mar 2027"
+    static func shortDateYear(_ d: String) -> String { date(d).map(dayMonthYear.string(from:)) ?? d }
+    /// "20 MAR 2027", as stamped in a passport.
+    static func stampDate(_ d: String) -> String {
+        guard let n = Int(d.dropFirst(5).prefix(2)), (1...12).contains(n) else { return d }
+        return "\(d.suffix(2)) \(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][n - 1]) \(d.prefix(4))"
+    }
+    /// "Sat 20 Mar 2027"
+    static func dayLongYear(_ d: String) -> String { date(d).map(weekdayDayMonthYear.string(from:)) ?? d }
+    /// "March 2027"
+    static func monthYear(_ d: String) -> String { date(d).map(monthYearLong.string(from:)) ?? d }
     /// "Sat"
     static func weekday(_ d: String) -> String { date(d).map(weekdayShort.string(from:)) ?? "" }
     static func weekdayLong(_ d: String) -> String { date(d).map(weekdayLong.string(from:)) ?? "" }

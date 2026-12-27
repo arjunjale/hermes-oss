@@ -11,6 +11,12 @@
 	<!-- Asked if the app reaches for something on the local network (a server on your Wi-Fi). -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Hermes uses your Wi-Fi to edit trips together with your computer, or with a Hermes server at home.</string>
+	<!-- Flights: finding the ones you've taken in your calendar. Read only. -->
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Hermes looks through your calendar for flights you've been on, to add to your flight log. It never changes your calendar.</string>
+	<!-- Flights: signing in with Google to look through Gmail. Set in Signing.local.xcconfig; empty hides it. -->
+	<key>HermesGoogleClientID</key>
+	<string>$(GOOGLE_CLIENT_ID)</string>
 	<!-- Trip files (.json, as Hermes exports and imports them): "Open in Hermes" from AirDrop,
 	     Messages, Mail and Files. The app gets its own copy, so not in place. -->
 	<key>CFBundleDocumentTypes</key>
@@ -25,6 +31,21 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>public.json</string>
+			</array>
+		</dict>
+		<!-- Flights: other apps' exports, saved emails and calendar files. -->
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Flight list</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.comma-separated-values-text</string>
+				<string>com.apple.mail.email</string>
+				<string>com.apple.ical.ics</string>
 			</array>
 		</dict>
 	</array>

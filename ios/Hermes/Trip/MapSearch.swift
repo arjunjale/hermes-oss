@@ -15,6 +15,8 @@ enum MapSearch {
         var lat: Double
         var lng: Double
         var tz: String?
+        /// "JP"
+        var country = ""
     }
 
     static func hotels(_ text: String, near: CLLocationCoordinate2D?) async -> [Hit] {
@@ -58,7 +60,8 @@ enum MapSearch {
         let city = where_?.cityName ?? ""
         return Hit(id: m.identifier?.rawValue ?? "\(name)|\(at.latitude)|\(at.longitude)", name: name,
                    detail: where_?.cityWithContext.flatMap { $0.isEmpty ? nil : $0 } ?? m.address?.shortAddress ?? city,
-                   address: m.address?.fullAddress, city: city, region: region(m), lat: at.latitude, lng: at.longitude, tz: m.timeZone?.identifier)
+                   address: m.address?.fullAddress, city: city, region: region(m), lat: at.latitude, lng: at.longitude, tz: m.timeZone?.identifier,
+                   country: where_?.region?.identifier ?? "")
     }
 
     /// "Tokyo" from "Minato, Tokyo, Japan".

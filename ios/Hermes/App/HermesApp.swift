@@ -14,18 +14,29 @@ struct HermesApp: App {
     }
 }
 
+enum AppTab: String { case trips, flights }
+
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("theme") private var theme = "system"
     @State private var grace = UIBackgroundTaskIdentifier.invalid
+    @AppStorage("tab") private var tab = AppTab.trips
 
     /// Light or dark by choice; nil follows the device.
     private var scheme: ColorScheme? { theme == "light" ? .light : theme == "dark" ? .dark : nil }
 
     var body: some View {
         // Trips live on this phone; a server is optional (Settings), so the list is home.
-        TripListView()
+        TabView(selection: $tab) {
+            Tab("Trips", systemImage: "suitcase", value: AppTab.trips) { TripListView() }
+            Tab("Flights", systemImage: "globe.americas", value: AppTab.flights) { FlightsScreen(showing: tab == .flights) }
+        }
+            // What an opened file had in it is shown on its own screen.
+            .onChange(of: model.openedFlights) { if model.openedFlights != nil { tab = .flights } }
+            .onChange(of: model.imported?.id) { if model.imported != nil { tab = .trips } }
+            .onChange(of: model.importError) { if model.importError != nil { tab = .trips } }
+            .task { await model.checkCalendar() }
             .onOpenURL { model.importFile($0) } // a trip file shared to Hermes
             .preferredColorScheme(scheme)
             .onChange(of: scenePhase) { _, phase in
@@ -56,6 +67,7 @@ struct RootView: View {
     private func returned() async {
         endGrace()
         await model.link.resume()
+        await model.checkCalendar()
     }
 
     private func endGrace() {

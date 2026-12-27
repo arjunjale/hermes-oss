@@ -154,7 +154,7 @@ struct TripListView: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .plainText, .text]) { result in
             if case .success(let url) = result { model.importFile(url) }
         }
-        .onChange(of: model.imported?.id) {
+        .onChange(of: model.imported?.id, initial: true) {
             guard let r = model.imported else { return }
             model.imported = nil
             // Whatever was in front (the paste sheet, the file picker, a trip) closes first.
@@ -165,6 +165,7 @@ struct TripListView: View {
                 sheet = .result(r)
             }
         }
+        .modifier(OpenedFiles(clear: { sheet = nil; open = nil }))
         .onChange(of: open) { model.onScreen = open }
         .onChange(of: sheet == nil && open == nil) { _, idle in
             if idle { model.matchCopies(); askWhichVersion() }
@@ -179,11 +180,6 @@ struct TripListView: View {
             guard let r = model.openRequest else { return }
             model.openRequest = nil
             present(r)
-        }
-        .alert("Couldn't add that trip", isPresented: Binding(get: { model.importError != nil }, set: { if !$0 { model.importError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.importError ?? "")
         }
         .confirmationDialog("Delete this trip from your phone?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible) {
@@ -522,6 +518,7 @@ struct SettingsSheet: View {
     @AppStorage("timeFormat") private var timeFormat = "12h"
     @AppStorage("theme") private var theme = "system"
     @AppStorage(AppModel.myNameKey) private var myName = ""
+    @AppStorage(Dist.key) private var unit = Dist.standard
     @State private var connecting = false
     @State private var leaving: LeaveServer?
 
@@ -546,10 +543,24 @@ struct SettingsSheet: View {
                         Text("12-hour").tag("12h")
                         Text("24-hour").tag("24h")
                     }
+                    Picker("Distances", selection: $unit) {
+                        Text("Kilometres").tag(Dist.km)
+                        Text("Miles").tag(Dist.mi)
+                    }
                 } header: {
                     Text("Display")
                 } footer: {
                     if model.serverReady { Text("Also saved to your account on \(model.server?.host ?? "your server"), so the Hermes website uses them too.") }
+                }
+                if !model.flights.log.flights.isEmpty {
+                    Section {
+                        ShareLink("Export as a spreadsheet", item: FlightExport(log: model.flights.log, kind: .csv), preview: SharePreview("My flights.csv"))
+                        ShareLink("Export everything, to bring back later", item: FlightExport(log: model.flights.log, kind: .json), preview: SharePreview("My flights.json"))
+                    } header: {
+                        Text("Flight log")
+                    } footer: {
+                        Text("\(counted(model.flights.log.flights.count, "flight")), kept on this phone. Open either file with Hermes to add them on another phone.")
+                    }
                 }
                 server
             }
@@ -582,5 +593,32 @@ struct SettingsSheet: View {
         } footer: {
             Text("A Hermes server lets the people on a trip see it and every change live. Its trips are saved on this phone too, so they're here when the server isn't. Without one, your trips stay on this phone and you can send copies.")
         }
+    }
+}
+
+/// A file opened with Hermes that has flights in it, or that can't be read. Whatever is in front closes first.
+private struct OpenedFiles: ViewModifier {
+    @Environment(AppModel.self) private var model
+    /// Closes the open trip and sheet.
+    let clear: () -> Void
+    @State private var failed: String?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: model.openedFlights) { if model.openedFlights != nil { clear() } }
+            .onChange(of: model.importError, initial: true) {
+                guard let e = model.importError else { return }
+                model.importError = nil
+                clear()
+                Task {
+                    try? await Task.sleep(for: .milliseconds(550))
+                    failed = e
+                }
+            }
+            .alert("Couldn't open that file", isPresented: Binding(get: { failed != nil }, set: { if !$0 { failed = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(failed ?? "")
+            }
     }
 }
