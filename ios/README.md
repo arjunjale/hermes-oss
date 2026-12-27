@@ -171,6 +171,15 @@ Gmail only lets in apps Google knows, so the app needs a client ID. Yours is fre
 Google lets an app open about 100 emails a minute, so the first look through a big mailbox takes several minutes.
 **Remove this account** also takes the permission back at Google.
 
+### Airline logos
+
+`Assets.xcassets/Airlines` has one per airline code, from [Soaring Symbols](https://github.com/soaring-symbols/soaring-symbols) 0.6.5,
+with its version for dark backgrounds where the colors wouldn't show. Five of those are edited here, because it has none that works:
+ANA, Vueling and Royal Brunei have their dark letters made white, Gol its gray ring made lighter, and Swiss its cross filled in white.
+They're trademarks of the airlines, used here only to show which airline a flight was with, and nobody has licensed them to this project:
+its own license doesn't cover them, and an airline that asks for its logo to be taken out should have it taken out.
+Without a logo, an airline shows its two letters on its color, so deleting any of them (or the whole folder) is safe.
+
 ## Signing in to a server (optional)
 
 In **Settings → Connect a server**, enter the server's address, the one you'd open in a browser. If the server is behind Cloudflare Access, the app shows
