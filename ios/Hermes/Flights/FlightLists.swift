@@ -16,10 +16,48 @@ enum Dist: String, CaseIterable, Identifiable {
     func short(_ km: Double) -> String { "\(from(km: km).formatted(.number.notation(.compactName).precision(.significantDigits(1...3)))) \(rawValue)" }
 }
 
-/// "🇯🇵", from "JP".
-func flag(_ country: String) -> String {
-    guard country.count == 2 else { return "🏳️" }
-    return String(String.UnicodeScalarView(country.uppercased().unicodeScalars.compactMap { Unicode.Scalar(127_397 + $0.value) }))
+/// A country's flag, from "JP". Those in Assets are 4 by 3; see "Flags" in the README for where they're from.
+struct CountryFlag: View {
+    let country: String
+    var width: CGFloat = 48
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: width * 0.17, style: .continuous)
+        Group {
+            if country.count == 2, let flag = UIImage(named: "Flags/\(country)") {
+                Image(uiImage: flag).resizable()
+                    // So that a white one has an edge.
+                    .overlay { shape.strokeBorder(.gray.opacity(0.35), lineWidth: width < 30 ? 0.5 : 1) }
+            } else {
+                Image(systemName: "flag.fill").font(.system(size: width * 0.4)).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.fill.tertiary)
+            }
+        }
+        .frame(width: width, height: width * 0.75)
+        .clipShape(shape)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A small flag before some words, growing with them.
+struct FlagLabel: View {
+    let country: String
+    let text: String
+    @ScaledMetric private var width: CGFloat
+
+    init(_ text: String, country: String, width: CGFloat = 17, relativeTo style: Font.TextStyle = .caption) {
+        self.text = text
+        self.country = country
+        _width = ScaledMetric(wrappedValue: width, relativeTo: style)
+    }
+
+    var body: some View {
+        HStack(spacing: width * 0.35) {
+            CountryFlag(country: country, width: width)
+            Text(text)
+        }
+    }
 }
 
 func countryName(_ code: String) -> String { Locale.current.localizedString(forRegionCode: code) ?? code }
@@ -166,16 +204,18 @@ struct FlightRow: View {
     var year = false
     /// Everything on the left, for a row with buttons of its own beside it.
     var narrow = false
+    /// A little smaller, for one that's under its trip.
+    var small = false
     @AppStorage("timeFormat") private var timeFormat = "12h"
     @AppStorage(Dist.key) private var unit = Dist.standard
 
     var body: some View {
-        HStack(spacing: narrow ? 10 : 12) {
-            AirlineBadge(flight: flight)
+        HStack(spacing: narrow || small ? 10 : 12) {
+            AirlineBadge(flight: flight, size: small ? 28 : 36)
             VStack(alignment: .leading, spacing: 2) {
                 // One piece of text, so that both names shrink alike.
                 Text("\(place(flight.from)) \(Text(Image(systemName: "arrow.right")).font(.caption2.weight(.bold)).foregroundStyle(.secondary)) \(place(flight.to))")
-                    .font(narrow ? .subheadline.weight(.semibold) : .body.weight(.semibold))
+                    .font(narrow ? .subheadline.weight(.semibold) : small ? .subheadline.weight(.medium) : .body.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
                 if narrow { Text("\(Fmt.dayLongYear(flight.date))\(flight.depMin.map { ", \(Fmt.time($0, twelveHour: timeFormat != "24h"))" } ?? "")").font(.caption).foregroundStyle(.secondary) }
@@ -187,14 +227,14 @@ struct FlightRow: View {
             Spacer(minLength: narrow ? 0 : 4)
             if !narrow { VStack(alignment: .trailing, spacing: 2) {
                 Text(year ? Fmt.shortDateYear(flight.date) : Fmt.shortDate(flight.date))
-                    .font(.subheadline)
+                    .font(small ? .footnote : .subheadline)
                 Text(unit.text(log.km(flight)))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             .monospacedDigit() }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, small ? 0 : 3)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -207,39 +247,91 @@ struct FlightRow: View {
     }
 }
 
-/// Rows for some flights, each opening its page; swipe to delete.
+/// Rows for some flights, each opening its page; swipe or hold to change or delete one.
 struct FlightRows: View {
     let flights: [LoggedFlight]
     var year = false
+    /// The trip they are, if that's what they're listed for.
+    var trip: FlightTrip?
+    /// Under their trip's own row, set in from it.
+    var under = false
     @Environment(AppModel.self) private var model
     @Environment(FlightsUI.self) private var ui
 
+    /// As far in as the trip's name.
+    private static let inset: CGFloat = 60
+
     var body: some View {
         ForEach(flights) { f in
-            NavigationLink(value: FlightPage.flight(f.id)) { FlightRow(flight: f, log: model.flights.log, year: year) }
-                .navigationLinkIndicatorVisibility(.hidden)
-                .swipeActions(edge: .trailing) {
-                    Button(role: .destructive) {
-                        model.flights.change("Deleted \(f.from) to \(f.to)") { $0.remove([f.id]) }
-                    } label: { Label("Delete", systemImage: "trash") }
-                    Button { ui.sheet = .edit(f.id) } label: { Label("Edit", systemImage: "pencil") }.tint(.blue)
+            NavigationLink(value: FlightPage.flight(f.id)) {
+                FlightRow(flight: f, log: model.flights.log, year: year, small: under)
+                    .padding(.leading, under ? Self.inset : 0)
+                    .alignmentGuide(.listRowSeparatorLeading) { under ? Self.inset : $0[.listRowSeparatorLeading] }
+            }
+            .navigationLinkIndicatorVisibility(.hidden)
+            // Closer together than trips are.
+            .listRowInsets(.vertical, under ? 5 : nil)
+            .listRowSeparator(under ? .hidden : .automatic, edges: .top)
+            .listRowSeparator(under && f.id != flights.last?.id ? .hidden : .automatic, edges: .bottom)
+            .swipeActions(edge: .trailing) {
+                delete(f)
+                edit(f).tint(.blue)
+            }
+            .contextMenu {
+                edit(f)
+                Button { ui.sheet = .share(.flight(f)) } label: { Label("Share…", systemImage: "square.and.arrow.up") }
+                if let trip, f.id != trip.id {
+                    Button {
+                        withAnimation { model.flights.startTrip(at: f.id, true, "Split into two trips") }
+                    } label: { Label("Start a new trip here", systemImage: "scissors") }
                 }
+                Divider()
+                delete(f)
+            }
         }
+    }
+
+    private func edit(_ f: LoggedFlight) -> some View {
+        Button { ui.sheet = .edit(f.id) } label: { Label("Edit", systemImage: "pencil") }
+    }
+
+    private func delete(_ f: LoggedFlight) -> some View {
+        Button(role: .destructive) {
+            withAnimation { model.flights.change("Deleted \(f.from) to \(f.to)") { $0.remove([f.id]) } }
+        } label: { Label("Delete", systemImage: "trash") }
     }
 }
 
 struct FlightList: View {
+    enum Grouping: String { case trips, flights }
+
     @Environment(AppModel.self) private var model
     @Environment(FlightsUI.self) private var ui
+    @AppStorage("flightGrouping") private var grouping = Grouping.trips
 
     var body: some View {
         @Bindable var ui = ui
         let log = model.flights.log
-        let groups = groups(log)
+        // A search looks through flights, not trips.
+        let trips = grouping == .trips && ui.search.trimmingCharacters(in: .whitespaces).isEmpty ? trips(log) : nil
+        let groups = trips == nil ? groups(log) : []
         PanelList {
-            SearchField(text: $ui.search, prompt: "Try “longest this year” or “via Oslo”")
-                .listRowSeparator(.hidden)
-            if groups.isEmpty {
+            HStack(spacing: 10) {
+                SearchField(text: $ui.search, prompt: "Try “longest this year” or “via Oslo”")
+                Menu {
+                    Picker("Show", selection: $grouping) {
+                        Label("Trips", systemImage: "suitcase").tag(Grouping.trips)
+                        Label("Every flight", systemImage: "airplane").tag(Grouping.flights)
+                    }
+                } label: { ListMenuButton(symbol: "square.stack") }
+                    .accessibilityLabel("Show \(grouping == .trips ? "trips" : "every flight")")
+            }
+            .listRowSeparator(.hidden)
+            if ui.search.isEmpty { NoticedFlights() }
+            ForEach(trips ?? [], id: \.title) { g in
+                Section { TripRows(trips: g.trips) } header: { PanelHeading(g.title, count: g.trips.count > 1 ? g.trips.count : nil) }
+            }
+            if groups.isEmpty, trips?.isEmpty != false {
                 ContentUnavailableView(ui.search.isEmpty ? "No flights in \(String(ui.year ?? 0))" : "No flights match", systemImage: "airplane",
                                        description: Text(ui.search.isEmpty ? "" : "Search by place, airline, flight number, plane, seat or date."))
                     .listRowSeparator(.hidden)
@@ -255,6 +347,17 @@ struct FlightList: View {
         .scrollDismissesKeyboard(.immediately)
     }
 
+    /// Coming up, on now, then by the year each began.
+    private func trips(_ log: FlightLog) -> [(title: String, trips: [FlightTrip])] {
+        let all = model.flightTrips.filter { ui.year == nil || $0.years.contains(String(ui.year!)) }
+        let flown = all.map { t in t.flights.count { log.flown($0) } }
+        func part(_ here: (Int) -> Bool) -> [FlightTrip] { all.indices.filter(here).map { all[$0] } }
+        let ahead = part { flown[$0] == 0 }, now = part { flown[$0] > 0 && flown[$0] < all[$0].flights.count }
+        let by = Dictionary(grouping: part { flown[$0] == all[$0].flights.count }) { ui.year == nil ? String($0.start.prefix(4)) : String($0.start.prefix(7)) }
+        return (now.isEmpty ? [] : [("Now", now)]) + (ahead.isEmpty ? [] : [("Coming up", ahead)])
+            + by.sorted { $0.key > $1.key }.map { (ui.year == nil ? $0.key : Fmt.monthYear($0.key + "-01"), $0.value.reversed()) }
+    }
+
     private func groups(_ log: FlightLog) -> [(title: String, flights: [LoggedFlight])] {
         if !ui.search.trimmingCharacters(in: .whitespaces).isEmpty {
             let hits = log.search(ui.search)
@@ -266,6 +369,48 @@ struct FlightList: View {
         return (ahead.isEmpty ? [] : [("Coming up", ahead)])
             + by.sorted { $0.key > $1.key }.map { (ui.year == nil ? $0.key : Fmt.monthYear($0.key + "-01"), $0.value.reversed()) }
     }
+}
+
+/// Flights the phone noticed, until you've had a look at them.
+struct NoticedFlights: View {
+    @Environment(AppModel.self) private var model
+    @Environment(FlightsUI.self) private var ui
+
+    var body: some View {
+        let log = model.flights.log
+        ForEach(log.unseen) { f in
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 12) {
+                    Image(systemName: "location.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.tint)
+                        .frame(width: 36, height: 36)
+                        .background(.tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(city(f.from, log)) to \(city(f.to, log))").font(.body.weight(.semibold))
+                        Text(log.noticed[f.id] == true ? "\(Fmt.shortDate(f.date)). Your phone went from \(f.from) to \(f.to), so this was added."
+                             : "\(Fmt.shortDate(f.date)). It looks like you flew from \(f.from) to \(f.to), so this was added. Check the airports.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                HStack(spacing: 8) {
+                    Button("That's right") { withAnimation { model.flights.looked(at: f.id) } }
+                    Button("Edit") { ui.sheet = .edit(f.id) }
+                    Button("Remove", role: .destructive) { withAnimation { model.flights.change("Deleted \(f.from) to \(f.to)") { $0.remove([f.id]) } } }
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .listRowSeparator(.hidden)
+        }
+    }
+
+    private func city(_ code: String, _ log: FlightLog) -> String { log.airport(code)?.city ?? code }
 }
 
 struct SearchField: View {
@@ -299,10 +444,11 @@ struct SearchField: View {
 
 struct AirportList: View {
     enum Order: String, CaseIterable, Identifiable {
-        case visits, recent, name, country
+        case trip, visits, recent, name, country
         var id: String { rawValue }
         var label: String {
             switch self {
+            case .trip: "Trip"
             case .visits: "Most visited"
             case .recent: "Most recent"
             case .name: "Name"
@@ -313,7 +459,7 @@ struct AirportList: View {
 
     @Environment(AppModel.self) private var model
     @Environment(FlightsUI.self) private var ui
-    @AppStorage("airportOrder") private var order = Order.visits
+    @AppStorage("airportOrder") private var order = Order.trip
     @State private var search = ""
 
     var body: some View {
@@ -324,21 +470,40 @@ struct AirportList: View {
                 SearchField(text: $search, prompt: "Airport, city or country")
                 Menu {
                     Picker("Order", selection: $order) { ForEach(Order.allCases) { Text($0.label).tag($0) } }
-                } label: {
-                    Image(systemName: "arrow.up.arrow.down").font(.subheadline.weight(.semibold))
-                        .frame(width: 38, height: 38)
-                        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                }
+                } label: { ListMenuButton(symbol: "arrow.up.arrow.down") }
                 .accessibilityLabel("Order: \(order.label)")
             }
             .listRowSeparator(.hidden)
-            if order == .country {
+            if order == .trip {
+                let known = Dictionary(uniqueKeysWithValues: all.map { ($0.airport.code, $0.airport) })
+                ForEach(model.flightTrips.reversed().filter { model.flights.log.flown($0.flights[0]) && (ui.year == nil || $0.years.contains(String(ui.year!))) }) { t in
+                    // Where it went: where it set off from is in every one.
+                    let away = t.stops.filter { $0.part.away || t.places.contains($0.code) }.filter { known[$0.code] != nil }
+                    if !away.isEmpty {
+                        Section {
+                            ForEach(away) { s in
+                                NavigationLink(value: FlightPage.airport(s.code)) { AirportRow(airport: known[s.code]!, part: s.part) }
+                                    .navigationLinkIndicatorVisibility(.hidden)
+                            }
+                        } header: {
+                            NavigationLink(value: FlightPage.trip(t.id)) {
+                                HStack {
+                                    Text(t.title).lineLimit(1)
+                                    Spacer()
+                                    Text(Fmt.monthYear(t.start)).fontWeight(.regular).foregroundStyle(.secondary)
+                                }
+                            }
+                            .panelHeading()
+                        }
+                    }
+                }
+            } else if order == .country {
                 let by = Dictionary(grouping: all) { $0.airport.country }
                 ForEach(by.sorted { countryName($0.key) < countryName($1.key) }, id: \.key) { c, list in
                     Section {
                         ForEach(list) { row($0) }
                     } header: {
-                        NavigationLink(value: FlightPage.country(c)) { Text("\(flag(c))  \(countryName(c))") }.panelHeading()
+                        NavigationLink(value: FlightPage.country(c)) { FlagLabel(countryName(c), country: c, width: 22, relativeTo: .subheadline) }.panelHeading()
                     }
                 }
             } else {
@@ -360,28 +525,50 @@ struct AirportList: View {
             "\(v.airport.code) \(v.airport.city) \(v.airport.name) \(countryName(v.airport.country))".folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).contains(q)
         }
         switch order {
-        case .visits: return hits
+        case .visits, .trip: return hits
         case .recent: return hits.sorted { $0.last > $1.last }
         case .name, .country: return hits.sorted { $0.airport.city.localizedStandardCompare($1.airport.city) == .orderedAscending }
         }
     }
 }
 
+/// The square button beside a search field.
+private struct ListMenuButton: View {
+    let symbol: String
+    var body: some View {
+        Image(systemName: symbol).font(.subheadline.weight(.semibold))
+            .frame(width: 38, height: 38)
+            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+    }
+}
+
 struct AirportRow: View {
-    let visits: AirportVisits
+    private let a: Airport
+    private let what: String
+    private let more: String
+
+    /// How often you've been.
+    init(visits: AirportVisits) {
+        a = visits.airport
+        what = counted(visits.flights, "flight")
+        more = "since \(visits.first.prefix(4))"
+    }
+
+    /// Its part in a trip.
+    init(airport: Airport, part: FlightTrip.Stop.Part) { a = airport; what = part.label; more = "" }
 
     var body: some View {
-        let a = visits.airport
         HStack(spacing: 12) {
-            CodeTile(code: a.code)
+            AirportTile(code: a.code)
             VStack(alignment: .leading, spacing: 2) {
                 Text(a.city).font(.body.weight(.semibold)).lineLimit(1)
-                Text("\(flag(a.country)) \(a.name.isEmpty ? countryName(a.country) : a.name)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                FlagLabel(a.name.isEmpty ? countryName(a.country) : a.name, country: a.country).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(counted(visits.flights, "flight")).font(.subheadline)
-                Text("since \(visits.first.prefix(4))").font(.caption).foregroundStyle(.secondary)
+                Text(what).font(.subheadline).foregroundStyle(more.isEmpty ? .secondary : .primary)
+                if !more.isEmpty { Text(more).font(.caption).foregroundStyle(.secondary) }
             }
             .monospacedDigit()
         }

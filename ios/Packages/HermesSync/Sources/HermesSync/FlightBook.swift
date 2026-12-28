@@ -15,6 +15,7 @@ public final class FlightBook {
     @ObservationIgnored private var before: FlightLog?
     @ObservationIgnored private var stats: [Int: FlightStats] = [:]
     @ObservationIgnored private var statsFor: (log: FlightLog, day: Int)?
+    @ObservationIgnored private var tripsFor: (log: FlightLog, names: [String: String], trips: [FlightTrip])?
     @ObservationIgnored private let file: URL
 
     public init(root: URL? = nil) {
@@ -51,10 +52,12 @@ public final class FlightBook {
     public func undo() {
         guard let before else { return }
         // What the undone change brought in was turned down, so it isn't offered as new again.
-        let kept = Set(before.flights.map(\.id))
+        let kept = Set(before.flights.map(\.id)), said = log.said
         let gone = log.flights.filter { !kept.contains($0.id) }.compactMap(\.ref)
         log = before
         log.dismissed.formUnion(gone)
+        // Nor does what the calendar changed come round again.
+        log.said = said
         clearUndo()
         save()
     }
@@ -72,10 +75,53 @@ public final class FlightBook {
         return s
     }
 
+    /// Your flights as trips, oldest first. `names` has your Hermes trips' names by id.
+    public func trips(names: [String: String]) -> [FlightTrip] {
+        if let t = tripsFor, t.names == names, t.log == log { return t.trips }
+        let trips = log.trips(names: names)
+        tripsFor = (log, names, trips)
+        return trips
+    }
+
     /// Flights booked in your trips, kept the same as they are there.
     public func follow(_ trips: [(state: TripState, me: String)]) {
         change { $0.follow(trips: trips) }
     }
+
+    /// Calls a trip something else; blank for what it would be called anyway.
+    public func rename(_ trip: FlightTrip, _ name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        change { l in
+            for f in trip.flights { l.tripNames[f.id] = nil }
+            if !name.isEmpty { l.tripNames[trip.id] = name }
+        }
+    }
+
+    /// Has a trip start with this flight, or carry on through it from the one before.
+    public func startTrip(at flight: String, _ starts: Bool, _ title: String) { change(title) { $0.tripStarts[flight] = starts } }
+
+    /// The flights in your calendar, new ones added and those still ahead kept the same as there. Returns what it did, if anything.
+    @discardableResult
+    public func follow(calendar found: [FoundFlight], calendars: Set<String>, from: String, to: String) -> String? {
+        var new = log
+        let title = new.follow(calendar: found, calendars: calendars, from: from, to: to).title
+        if let title { change(title) { $0 = new } } else {
+            // Nothing to see, so what can be undone is still the last thing you did.
+            let was = Dictionary(uniqueKeysWithValues: log.flights.map { ($0.id, $0.ref) })
+            let refs = new.flights.filter { was[$0.id] != $0.ref }
+            change { l in
+                l.said = new.said
+                for f in refs { if let i = l.flights.firstIndex(where: { $0.id == f.id }) { l.flights[i].ref = f.ref } }
+            }
+        }
+        return title
+    }
+
+    /// Adds a flight the phone noticed, unless it's there already.
+    public func notice(_ n: NoticedFlight) { change { $0.notice(n) } }
+
+    /// You've looked at a flight the phone noticed.
+    public func looked(at id: String) { change { $0.noticed[id] = nil } }
 
     private func save() {
         guard let data = try? JSONEncoder().encode(log) else { return }

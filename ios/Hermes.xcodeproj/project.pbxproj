@@ -199,7 +199,9 @@
 				INFOPLIST_FILE = "Hermes-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Hermes;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo of a ticket or receipt to attach it to a plan.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take a picture of an airport, a ticket or a receipt to keep in Hermes.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "With Always, Hermes can notice that you've flown to another airport when it isn't open, and add the flight. Where you are stays on this phone.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Hermes looks for you going from one airport to another, to add the flight to your log. Where you are stays on this phone.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -234,7 +236,9 @@
 				INFOPLIST_FILE = "Hermes-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Hermes;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.travel";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Take a photo of a ticket or receipt to attach it to a plan.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take a picture of an airport, a ticket or a receipt to keep in Hermes.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "With Always, Hermes can notice that you've flown to another airport when it isn't open, and add the flight. Where you are stays on this phone.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Hermes looks for you going from one airport to another, to add the flight to your log. Where you are stays on this phone.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

@@ -1,4 +1,5 @@
 import SwiftUI
+import EventKit
 import UIKit
 import HermesSync
 
@@ -35,8 +36,23 @@ struct RootView: View {
             // What an opened file had in it is shown on its own screen.
             .onChange(of: model.openedFlights) { if model.openedFlights != nil { tab = .flights } }
             .onChange(of: model.imported?.id) { if model.imported != nil { tab = .trips } }
+            .onChange(of: model.openRequest, initial: false) { if model.openRequest != nil { tab = .trips } }
             .onChange(of: model.importError) { if model.importError != nil { tab = .trips } }
-            .task { await model.checkCalendar() }
+            .task {
+                await model.checkCalendar(after: 0)
+                model.airportWatch.look()
+            }
+            // A flight put in the calendar while Hermes is open.
+            .task {
+                // iOS only says so to an app that has the calendar open.
+                let store = EKEventStore()
+                defer { withExtendedLifetime(store) {} }
+                for await _ in NotificationCenter.default.notifications(named: .EKEventStoreChanged).map({ _ in }) {
+                    // One edit can say so several times.
+                    try? await Task.sleep(for: .seconds(2))
+                    await model.checkCalendar(after: 0)
+                }
+            }
             .onOpenURL { model.importFile($0) } // a trip file shared to Hermes
             .preferredColorScheme(scheme)
             .onChange(of: scenePhase) { _, phase in
@@ -68,6 +84,7 @@ struct RootView: View {
         endGrace()
         await model.link.resume()
         await model.checkCalendar()
+        model.airportWatch.look()
     }
 
     private func endGrace() {

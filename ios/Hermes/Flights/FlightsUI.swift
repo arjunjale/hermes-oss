@@ -14,6 +14,8 @@ enum FlightPage: Hashable {
     case plane(String)
     case country(String)
     case seat(String)
+    /// A trip, by one of its flights.
+    case trip(String)
     /// A longer list than the passport has room for.
     case all(Ranking)
 
@@ -60,8 +62,17 @@ final class FlightsUI {
     var search = ""
     var replay: Replay?
     var sheet: FlightSheet?
+    /// Trips being asked about: a new name, or whether to delete it.
+    var renaming: FlightTrip?
+    var newName = ""
+    var deleting: FlightTrip?
 
     var page: FlightPage? { path.last }
+
+    func rename(_ trip: FlightTrip) {
+        newName = trip.title
+        renaming = trip
+    }
 
     /// Opens a page about something touched on the globe, in place of the last one touched.
     func show(_ page: FlightPage) {
@@ -83,6 +94,7 @@ extension FlightLog {
         case .plane(let t): flights.filter { $0.tail.uppercased() == t }
         case .seat(let s): flights.filter { $0.seat.uppercased() == s }
         case .country(let c): flights.filter { airport($0.from)?.country == c || airport($0.to)?.country == c }
+        case .trip(let id): trips().first { $0.flights.contains { $0.id == id } }?.flights ?? []
         case .all: []
         }
     }
@@ -121,9 +133,10 @@ struct GlobeScene: Equatable {
 
     init() {}
 
-    init(log: FlightLog, year: Int?, page: FlightPage?, now: Date = Date()) {
+    /// `about` is the flights the page is about.
+    init(log: FlightLog, year: Int?, page: FlightPage?, about: [LoggedFlight], now: Date = Date()) {
         let shown = log.flights.filter { f in year == nil || f.date.hasPrefix("\(year!)-") }
-        var about = page.map { log.flights(on: $0) } ?? []
+        var about = about
         // A page about one flight shows it, whatever the year.
         let focusRoutes = Set(about.map(\.route))
         about.removeAll { shown.contains($0) }

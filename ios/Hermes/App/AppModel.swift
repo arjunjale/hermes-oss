@@ -87,6 +87,10 @@ final class AppModel {
     let local = LocalTrips()
     /// Every flight you've been on, whichever trip it was for, or none.
     let flights = FlightBook()
+    /// Your pictures of the airports.
+    let pictures = AirportPictures()
+    /// Notices flights from where the phone is, if you've turned it on.
+    let airportWatch = AirportWatch()
     /// Flights from a file that was opened with Hermes, for the flights screen to show.
     var openedFlights: Findings?
     /// The globe is playing flights back, so the screen stays on.
@@ -99,6 +103,11 @@ final class AppModel {
     })
     @ObservationIgnored private var stores: [TripRef: TripStore] = [:]
     @ObservationIgnored private var saving: Task<Void, Never>?
+    @ObservationIgnored private var checking = false
+    private(set) var calendarAllowed = CalendarReader.allowed
+    /// What you've said about following your calendar; nil if you haven't.
+    private var calendarChoice = UserDefaults.standard.object(forKey: "calendarAutoCheck") as? Bool
+    private var serverTripNames: [(String, String)] = []
     /// The trip that's open: its copy isn't put away while you're looking at it.
     @ObservationIgnored var onScreen: TripRef?
     @ObservationIgnored private var publishing: String?
@@ -116,6 +125,7 @@ final class AppModel {
             me = TripCache(server: config).loadMe() // its trips show offline too
         }
         reloadLocal()
+        airportWatch.noticed = { [weak self] in self?.flights.notice($0) }
     }
 
     var api: APIClient? { server.map { APIClient(config: $0) } }
@@ -454,28 +464,73 @@ final class AppModel {
             return
         }
         let server = cache.map { c in c.slugs().compactMap { c.load(slug: $0) }.map { (state: $0.state, me: $0.me.memberId) } } ?? []
+        let names = server.map { ($0.state.trip.id, $0.state.trip.name) }
+        if !names.elementsEqual(serverTripNames, by: ==) { serverTripNames = names }
         flights.follow(localTrips.map { (state: $0.state, me: $0.me) } + server)
     }
 
-    /// With "Keep checking" on: adds the new flights in your calendar, from a few months back to those coming up.
-    func checkCalendar() async {
+    /// Your flights as trips, called what they are in your trips.
+    var flightTrips: [FlightTrip] { flights.trips(names: tripNames) }
+
+    /// Your trips' names, here and on the server, by id.
+    private var tripNames: [String: String] {
+        Dictionary(localTrips.map { ($0.id, $0.state.trip.name) } + serverTripNames, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// The trip in the list with this id.
+    func tripRef(_ id: String) -> TripRef? {
+        if localTrips.contains(where: { $0.id == id }) { return .local(id) }
+        return cache.flatMap { c in c.slugs().first { c.load(slug: $0)?.state.trip.id == id } }.map { .server($0) }
+    }
+
+    /// Asks to read the calendar, if you haven't been asked yet.
+    func askForCalendar() async -> Bool {
+        if !CalendarReader.allowed { _ = await CalendarReader.ask() }
+        calendarAllowed = CalendarReader.allowed
+        return calendarAllowed
+    }
+
+    /// Whether flights in your calendar are added by themselves: yes, once Hermes may read it, unless you've said no.
+    var followsCalendar: Bool {
+        get { calendarAllowed && calendarChoice ?? true }
+        set {
+            calendarChoice = newValue
+            UserDefaults.standard.set(newValue, forKey: "calendarAutoCheck")
+            if newValue { Task { await checkCalendar(after: 0) } }
+        }
+    }
+
+    /// Adds the new flights in your calendar, from a few months back to those coming up, and keeps those still ahead the
+    /// same as there. Not more than every so many seconds.
+    func checkCalendar(after wait: Double = 5) async {
+        if calendarAllowed != CalendarReader.allowed { calendarAllowed = CalendarReader.allowed }
+        guard followsCalendar, !checking else { return }
         let d = UserDefaults.standard
-        guard d.bool(forKey: "calendarAutoCheck"), CalendarReader.allowed else { return }
         let last = d.double(forKey: "calendarChecked"), now = Date()
-        guard now.timeIntervalSince1970 - last > 3600 else { return }
+        guard now.timeIntervalSince1970 - last > wait else { return }
+        checking = true
+        defer { checking = false }
         d.set(now.timeIntervalSince1970, forKey: "calendarChecked")
         let skip = Set((d.string(forKey: "skippedCalendars") ?? "").split(separator: "\n").map(String.init))
-        let found = await CalendarReader.flights(skipping: skip, from: now.addingTimeInterval(-90 * 86_400), to: now.addingTimeInterval(400 * 86_400)) { _, _, _ in }
-        let log = flights.log
-        // Only the sure ones: nobody's looking.
-        let new = log.compare(log.completed(found)).filter { $0.doubt == nil && $0.state == .new && log.airport($0.flight.from) != nil && log.airport($0.flight.to) != nil }
-        if !new.isEmpty { flights.change("Added \(counted(new.count, "flight")) from your calendar") { $0.add(new) } }
+        // Since it last looked, if that's longer ago than usual.
+        let from = max(now.addingTimeInterval(-3 * 365 * 86_400), min(now.addingTimeInterval(-90 * 86_400), last > 0 ? Date(timeIntervalSince1970: last - 7 * 86_400) : now))
+        let to = now.addingTimeInterval(400 * 86_400)
+        let (found, calendars) = await CalendarReader.flights(skipping: skip, from: from, to: to) { _, _, _ in }
+        // A day in from either end, where an event may be half in view.
+        flights.follow(calendar: found, calendars: calendars, from: addDays(today(now: from), 1), to: addDays(today(now: to), -1))
     }
 
     /// Called when a trip screen closes: what it changed shows in the list.
     func closed(_ ref: TripRef) {
         stores[ref]?.saveNow()
         reloadLocal()
+    }
+
+    func renameLocal(_ id: String, _ name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let store = store(for: .local(id)) else { return }
+        store.dispatch(.updateTrip { $0.name = name })
+        closed(.local(id))
     }
 
     func deleteLocal(_ id: String) {

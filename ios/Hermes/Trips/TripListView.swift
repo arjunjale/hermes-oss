@@ -12,6 +12,8 @@ struct TripListView: View {
     @State private var sheet: ListSheet?
     @State private var importing = false
     @State private var deleting: String?
+    @State private var renaming: String?
+    @State private var newName = ""
     @State private var notice: String?
     @State private var asked: Set<String> = []
 
@@ -176,10 +178,16 @@ struct TripListView: View {
             model.notice = nil
             show(n)
         }
-        .onChange(of: model.openRequest) {
+        // From the Flights tab, this list may be on screen for the first time.
+        .onChange(of: model.openRequest, initial: true) {
             guard let r = model.openRequest else { return }
             model.openRequest = nil
             present(r)
+        }
+        .alert("Rename trip", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { id in
+            TextField("Name", text: $newName)
+            Button("Save") { model.renameLocal(id, newName) }
+            Button("Cancel", role: .cancel) {}
         }
         .confirmationDialog("Delete this trip from your phone?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible) {
@@ -240,6 +248,7 @@ struct TripListView: View {
             Button { open = .local(v.id) } label: { Label("Open this phone's", systemImage: "iphone") }
             Button { open = e.ref } label: { Label("Open the one on \(model.server?.host ?? "the server")", systemImage: "person.2.wave.2") }
         } else if case .local(let id) = e.ref {
+            Button { newName = e.summary.name; renaming = id } label: { Label("Rename…", systemImage: "pencil") }
             Button { sheet = .computer(id) } label: { Label("Edit on a computer…", systemImage: "laptopcomputer") }
             Button { sheet = .export(id) } label: { Label("Export…", systemImage: "square.and.arrow.up") }
             Button { sheet = .publish(id) } label: { Label("Share live…", systemImage: "person.2.wave.2") }
@@ -559,7 +568,7 @@ struct SettingsSheet: View {
                     } header: {
                         Text("Flight log")
                     } footer: {
-                        Text("\(counted(model.flights.log.flights.count, "flight")), kept on this phone. Open either file with Hermes to add them on another phone.")
+                        Text("\(counted(model.flights.log.flights.count, "flight")), kept on this phone. Open either file with Hermes to add them on another phone. Airport pictures aren't in it.")
                     }
                 }
                 server

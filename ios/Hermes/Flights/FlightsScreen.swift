@@ -58,6 +58,7 @@ struct FlightsScreen: View {
             }
         }
         .sheet(item: $ui.sheet) { FlightSheetView(sheet: $0) }
+        .modifier(FlightTripQuestions(ui: ui))
         .environment(ui)
         .onChange(of: model.openedFlights, initial: true) {
             guard let f = model.openedFlights else { return }
@@ -75,14 +76,26 @@ struct FlightsScreen: View {
         .onChange(of: book.log.flights.count) { _, n in
             if n == 0 { ui.path = []; ui.year = nil }
             // A page about a flight that's gone.
-            ui.path.removeAll { if case .flight(let id) = $0 { !book.log.flights.contains { $0.id == id } } else { false } }
+            ui.path.removeAll {
+                switch $0 {
+                case .flight(let id), .trip(let id): !book.log.flights.contains { $0.id == id }
+                default: false
+                }
+            }
         }
     }
 
     // MARK: Pieces
 
+    /// What's lit on the globe. This runs while the panel is being dragged, so trips come from the ones worked out before.
+    private var about: [LoggedFlight] {
+        guard let page = ui.page else { return [] }
+        if case .trip(let id) = page { return model.flightTrips.first { $0.flights.contains { $0.id == id } }?.flights ?? [] }
+        return book.log.flights(on: page)
+    }
+
     private func globe(_ fit: Fit) -> some View {
-        GlobeView(scene: GlobeScene(log: book.log, year: ui.year, page: ui.page), style: style,
+        GlobeView(scene: GlobeScene(log: book.log, year: ui.year, page: ui.page, about: about), style: style,
                   covered: ui.replay == nil ? fit.covered : fit.open, spins: showing && ui.sheet == nil && ui.panel != .full, replay: ui.replay) { tap in
             withAnimation(.snappy) {
                 switch tap {

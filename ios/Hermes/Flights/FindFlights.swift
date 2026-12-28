@@ -40,10 +40,14 @@ struct AddFlightsSheet: View {
                 Text("Everything is read on this phone. You see what was found before anything is added.")
             }
             Section {
-                Toggle("Flights from my trips", isOn: Binding(get: { fromTrips }, set: { fromTrips = $0; model.followTrips() })).tint(.switchOn)
+                FollowCalendarToggle(title: "Flights in my calendar")
+                Toggle("Flights in my trips", isOn: Binding(get: { fromTrips }, set: { fromTrips = $0; model.followTrips() })).tint(.switchOn)
+            } header: {
+                Text("Add by themselves")
             } footer: {
-                Text("Flights booked in your Hermes trips show up here by themselves, and count once you've flown them.")
+                Text("\(FollowCalendarToggle.about) Flights booked in your Hermes trips work the same way. They count once you've flown them.")
             }
+            AirportWatchSection()
         }
         .navigationTitle("Add flights")
     }
@@ -135,17 +139,19 @@ enum CalendarReader {
     }
 
     /// Goes back a year at a time: the calendar answers for at most four at once.
-    nonisolated static func flights(skipping skip: Set<String>, from: Date, to: Date, progress: @escaping @Sendable (_ year: Int, _ events: Int, _ flights: Int) -> Void) async -> [FoundFlight] {
+    nonisolated static func flights(skipping skip: Set<String>, from: Date, to: Date, progress: @escaping @Sendable (_ year: Int, _ events: Int, _ flights: Int) -> Void) async -> (found: [FoundFlight], calendars: Set<String>) {
         await Task.detached(priority: .userInitiated) {
             let store = EKEventStore()
             let calendars = store.calendars(for: .event).filter { $0.type != .birthday && !skip.contains($0.calendarIdentifier) }
-            guard !calendars.isEmpty else { return [] }
-            var out: [FoundFlight] = [], seen: Set<String> = [], events = 0, end = to
+            guard !calendars.isEmpty else { return ([], []) }
+            var out: [FoundFlight] = [], used: Set<String> = [], seen: Set<String> = [], events = 0, end = to
             let cal = Calendar.current
             while end > from, !Task.isCancelled {
                 let start = max(from, cal.date(byAdding: .year, value: -1, to: end) ?? from)
                 store.enumerateEvents(matching: store.predicateForEvents(withStart: start, end: end, calendars: calendars)) { e, _ in
                     events += 1
+                    let calendar = e.calendar?.calendarIdentifier ?? ""
+                    used.insert(calendar)
                     let title = e.title ?? "", place = e.location ?? "", notes = String((e.notes ?? "").prefix(4000))
                     guard e.status != .canceled, mayBeFlight(title: title, location: place, notes: notes), let left = e.startDate, let landed = e.endDate else { return }
                     let id = "\(e.calendarItemExternalIdentifier ?? e.eventIdentifier ?? title)\(e.hasRecurrenceRules ? ":\(Int(left.timeIntervalSince1970))" : "")"
@@ -153,13 +159,68 @@ enum CalendarReader {
                     guard seen.insert(id).inserted else { return }
                     let event = CalendarEvent(id: id, title: title, location: place, notes: notes, start: left, end: landed, allDay: e.isAllDay,
                                               tz: e.timeZone?.identifier ?? TimeZone.current.identifier)
-                    if let f = readFlight(event) { out.append(f) }
+                    if var f = readFlight(event) { f.calendar = calendar; out.append(f) }
                 }
                 progress(cal.component(.year, from: start), events, out.count)
                 end = start
             }
-            return out
+            return (out, used)
         }.value
+    }
+}
+
+/// Turns noticing flights on or off, and says what's in its way.
+struct AirportWatchSection: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let watch = model.airportWatch
+        Section {
+            Toggle("Flights my phone notices", isOn: Binding(get: { watch.isOn }, set: { watch.turn(on: $0) })).tint(.switchOn)
+            if let t = watch.trouble {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label(say(t), systemImage: "exclamationmark.triangle.fill").font(.footnote).labelStyle(.titleAndIcon)
+                    Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } }
+                        .font(.footnote.weight(.semibold))
+                }
+            }
+        } footer: {
+            Text("When your phone goes from one airport to another, Hermes adds the flight, even if it isn't open. It can't tell the airline or the times. It needs your location set to Always, and goes by cell towers and Wi-Fi, so it uses little battery. Only the last place and airport are kept, on this phone.")
+        }
+        .animation(.snappy, value: watch.trouble)
+    }
+
+    private func say(_ t: AirportWatch.Trouble) -> String {
+        switch t {
+        case .refused: "Hermes can't see your location. In Settings, tap Location and choose Always."
+        case .onlyInUse: "Hermes can only see your location while it's open, and it won't be when you land. In Settings, tap Location and choose Always."
+        case .vague: "Hermes only gets a rough location, too rough to tell an airport. In Settings, tap Location and turn on Precise Location."
+        case .noRefresh: "Background App Refresh is off for Hermes, so it may miss flights when it isn't open."
+        }
+    }
+}
+
+/// Turns following the calendar on or off, asking to read it if need be.
+struct FollowCalendarToggle: View {
+    static let about = "Hermes looks each time you open it, and adds new flights. If one that's still ahead is moved or taken off your calendar, it's changed here too. You can undo each time."
+    let title: String
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @State private var refused = false
+
+    var body: some View {
+        Toggle(title, isOn: Binding(get: { model.followsCalendar }, set: { on in
+            Task {
+                if on, !(await model.askForCalendar()) { refused = true; return }
+                model.followsCalendar = on
+            }
+        }))
+        .tint(.switchOn)
+        .alert("Hermes can't read your calendar", isPresented: $refused) {
+            Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } }
+            Button("Not now", role: .cancel) {}
+        } message: { Text("In Settings, choose Calendars, then Full Access. Hermes only reads: it never adds or changes events.") }
     }
 }
 
@@ -167,14 +228,13 @@ struct CalendarFinder: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @AppStorage("skippedCalendars") private var skipped = ""
-    @AppStorage("calendarAutoCheck") private var auto = false
-    @State private var allowed = CalendarReader.allowed
     @State private var sources: [CalendarReader.Source] = []
     @State private var scanning: Task<Void, Never>?
     @State private var progress = (year: 0, events: 0, flights: 0)
     @State private var findings: Findings?
     @State private var nothing = false
 
+    private var allowed: Bool { model.calendarAllowed }
     private var skip: Set<String> { Set(skipped.split(separator: "\n").map(String.init)) }
 
     var body: some View {
@@ -220,8 +280,8 @@ struct CalendarFinder: View {
                     }
                 }
                 Section {
-                    Toggle("Keep checking", isOn: $auto).tint(.switchOn)
-                } footer: { Text("New flights in your calendar are added when you open Hermes. You can undo each time.") }
+                    FollowCalendarToggle(title: "Add new flights by themselves")
+                } footer: { Text(FollowCalendarToggle.about) }
                 Section {
                     Text("Only seeing the last month? Your phone may not have your older events. In the Settings app, open Apps, then Calendar, then Sync, and choose All Events. Give it a few minutes and look again.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -231,23 +291,17 @@ struct CalendarFinder: View {
         .navigationTitle("My calendar")
         .navigationDestination(item: $findings) { f in ReviewFlights(found: f.found, skipped: f.skipped, from: f.from) }
         .onAppear { if allowed { sources = CalendarReader.sources() } }
-        .onChange(of: auto) { _, on in if on, !allowed { Task { await allow() } } }
+        .onChange(of: allowed) { if allowed { sources = CalendarReader.sources() } }
         .onDisappear { scanning?.cancel() }
-    }
-
-    private func allow() async {
-        if !allowed { allowed = await CalendarReader.ask() }
-        if allowed { sources = CalendarReader.sources() } else { auto = false }
     }
 
     private func scan() {
         nothing = false
         progress = (0, 0, 0)
         scanning = Task {
-            await allow()
-            guard allowed else { scanning = nil; return }
+            guard await model.askForCalendar() else { scanning = nil; return }
             let now = Date()
-            let found = await withTaskCancellationHandler {
+            let (found, _) = await withTaskCancellationHandler {
                 await CalendarReader.flights(skipping: skip, from: Date(timeIntervalSince1970: 631_152_000), to: now.addingTimeInterval(400 * 86_400)) { y, e, f in
                     Task { @MainActor in progress = (y, e, f) }
                 }
@@ -745,6 +799,8 @@ struct ReviewFlights: View {
         model.flights.change(new > 0 ? "Added \(counted(new, "flight"))" : "Updated \(counted(picked.count, "flight"))") { l in
             for (c, a) in extra where used.contains(c) { l.airports[c] = a }
             l.add(picked)
+            // What you've left unticked isn't added by itself later.
+            for f in found where f.state == .new && !on.contains(f.id) { if let r = f.flight.ref, r.hasPrefix("cal:") { l.dismissed.insert(r) } }
         }
         finder.close?()
     }

@@ -27,15 +27,22 @@ struct AttachmentsSection: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
                         ForEach(atts) { a in
-                            AttachmentTile(store: store, attachment: a)
-                                .onTapGesture { Task { await open(a) } }
-                                .contextMenu {
-                                    if store.can.edit {
-                                        Button(role: .destructive) { store.dispatch(.detach(id: item.id, attachmentId: a.id)) } label: {
-                                            Label("Remove from plan", systemImage: "minus.circle")
-                                        }
+                            // Held, it has a menu of its own: in a list, `contextMenu` goes with the row,
+                            // and every file would get the first one's.
+                            if store.can.edit {
+                                Menu {
+                                    Button(role: .destructive) { store.dispatch(.detach(id: item.id, attachmentId: a.id)) } label: {
+                                        Label("Remove from plan", systemImage: "minus.circle")
                                     }
+                                } label: {
+                                    AttachmentTile(store: store, attachment: a)
+                                } primaryAction: {
+                                    Task { await open(a) }
                                 }
+                                .buttonStyle(.plain)
+                            } else {
+                                Button { Task { await open(a) } } label: { AttachmentTile(store: store, attachment: a) }.buttonStyle(.plain)
+                            }
                         }
                     }
                     .padding(.vertical, 4)
@@ -53,14 +60,14 @@ struct AttachmentsSection: View {
                     Label("Add photos", systemImage: "photo.on.rectangle")
                 }
                 .onChange(of: photos) {
-                    let picked = photos
+                    let picked = photos, had = atts.count
                     photos = []
                     Task {
-                        for p in picked {
+                        for (n, p) in picked.enumerated() {
                             guard let data = try? await p.loadTransferable(type: Data.self) else { continue }
                             let type = p.supportedContentTypes.first ?? .jpeg
                             let ext = type.preferredFilenameExtension ?? "jpg"
-                            await upload(data, name: "Photo \(atts.count + 1).\(ext)", mime: type.preferredMIMEType ?? "image/jpeg")
+                            await upload(data, name: "Photo \(had + n + 1).\(ext)", mime: type.preferredMIMEType ?? "image/jpeg")
                         }
                     }
                 }

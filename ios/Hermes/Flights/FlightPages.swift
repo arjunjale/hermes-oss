@@ -18,6 +18,7 @@ struct FlightPageView: View {
             case .plane(let t): GroupDetail(page: page, title: t, mark: .plane)
             case .seat(let s): GroupDetail(page: page, title: "Seat \(s)", mark: .seat)
             case .country(let c): CountryDetail(code: c)
+            case .trip(let id): FlightTripDetail(id: id)
             case .all(let r): RankingList(ranking: r)
             }
         }
@@ -66,6 +67,7 @@ struct FlightDetail: View {
                 BoardingPass(flight: f, log: log, twelveHour: timeFormat != "24h")
                     .listRowSeparator(.hidden)
                 Section {
+                    if let t = model.flightTrips.first(where: { $0.flights.contains { $0.id == f.id } }), t.flights.count > 1 { link(.trip(f.id), "Trip", t.title) }
                     if !f.airlineName.isEmpty { link(.airline(f.airlineName), "Airline", f.airlineName) }
                     if !f.aircraft.isEmpty { link(.aircraft(f.aircraft), "Plane", f.aircraft) }
                     if !f.tail.isEmpty { link(.plane(f.tail.uppercased()), "Registration", f.tail.uppercased()) }
@@ -227,7 +229,11 @@ struct AirportDetail: View {
                             Text(a.code).font(.system(size: 40, weight: .bold, design: .rounded))
                             Text(a.city + (a.name.isEmpty ? "" : " \(a.name)")).font(.headline)
                             NavigationLink(value: FlightPage.country(a.country)) {
-                                Text("\(flag(a.country)) \(countryName(a.country)) \(Text(Image(systemName: "chevron.right")).font(.caption2.weight(.semibold)))").font(.subheadline)
+                                HStack(spacing: 5) {
+                                    FlagLabel(countryName(a.country), country: a.country, width: 20, relativeTo: .subheadline)
+                                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                                }
+                                .font(.subheadline)
                             }
                                 .navigationLinkIndicatorVisibility(.hidden)
                                 .buttonStyle(.plain)
@@ -247,6 +253,7 @@ struct AirportDetail: View {
                     }
                 }
                 .listRowSeparator(.hidden)
+                PictureStrip(pictures: model.pictures.of(code), adding: code)
                 let routes = Dictionary(grouping: on, by: { $0.from == code ? $0.to : $0.from }).sorted { ($0.value.count, $1.key) > ($1.value.count, $0.key) }
                 if routes.count > 1 {
                     Section(panel: "To and from \(a.code)") {
@@ -347,7 +354,7 @@ struct CountryDetail: View {
         PanelList {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
-                    Text(flag(code)).font(.system(size: 44))
+                    CountryFlag(country: code, width: 60)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(countryName(code)).font(.title2.bold())
                         Text(continent(of: code)).font(.subheadline).foregroundStyle(.secondary)
@@ -451,7 +458,7 @@ struct CountryRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(flag(country.code)).font(.title2)
+            CountryFlag(country: country.code, width: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(countryName(country.code)).font(.body.weight(.medium))
                 Text(country.airports.sorted().joined(separator: " ")).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1)

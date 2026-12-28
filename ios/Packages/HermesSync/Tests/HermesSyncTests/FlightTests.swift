@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Network
 import Testing
 import HermesCore
@@ -49,6 +50,76 @@ private func folder() -> URL {
         book.change { $0.flights.append(LoggedFlight(from: "SFO", to: "LAX", date: "2025-01-10")) }
         let kept = try FileManager.default.contentsOfDirectory(atPath: dir.path)
         #expect(kept.count == 2 && kept.contains { $0.hasPrefix("log-unreadable") })
+    }
+}
+
+@MainActor @Suite("following the calendar") struct FlightBookCalendarTests {
+    @Test func undoneStaysUndone() {
+        let root = folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let book = FlightBook(root: root), day = addDays(today(), 40), later = addDays(today(), 47)
+        func found(_ date: String) -> [FoundFlight] {
+            var f = FoundFlight(flight: LoggedFlight(from: "SFO", to: "LAX", date: date, depMin: 600, number: "UA 100", source: .calendar, ref: "cal:1"))
+            f.calendar = "home"
+            return [f]
+        }
+        func follow(_ e: [FoundFlight]) -> String? { book.follow(calendar: e, calendars: ["home"], from: today(), to: addDays(today(), 400)) }
+        #expect(follow(found(day)) == "Added SFO to LAX from your calendar")
+        // Moved, and moved back by you.
+        #expect(follow(found(later)) == "Updated SFO to LAX from your calendar" && book.log.flights[0].date == later)
+        book.undo()
+        #expect(book.log.flights[0].date == day && follow(found(later)) == nil && book.log.flights[0].date == day)
+        // Taken off, and kept by you.
+        #expect(follow([]) != nil && book.log.flights.isEmpty)
+        book.undo()
+        #expect(book.log.flights.count == 1 && follow([]) == nil && book.log.flights.count == 1)
+        // Finding nothing new leaves your own last change to be undone.
+        book.change("Added 1 flight") { $0.flights.append(LoggedFlight(from: "SFO", to: "JFK", date: "2025-02-10")) }
+        #expect(follow(found(day)) == nil && book.undoTitle == "Added 1 flight")
+        book.undo()
+        #expect(book.log.flights.map(\.to) == ["LAX"])
+    }
+}
+
+@MainActor @Suite("pictures of airports") struct AirportPictureTests {
+    /// A picture as a camera would write it.
+    private func photo(_ w: Int, _ h: Int, taken: String? = nil) throws -> Data {
+        let c = try #require(CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        c.setFillColor(CGColor(red: 0.2, green: 0.5, blue: 0.9, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: w, height: h))
+        let out = NSMutableData(), to = try #require(CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil))
+        var info: [CFString: Any] = [kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 37.6, kCGImagePropertyGPSLatitudeRef: "N"]]
+        if let taken { info[kCGImagePropertyExifDictionary] = [kCGImagePropertyExifDateTimeOriginal: taken] }
+        CGImageDestinationAddImage(to, try #require(c.makeImage()), info as CFDictionary)
+        #expect(CGImageDestinationFinalize(to))
+        return out as Data
+    }
+
+    @Test func keepsThem() async throws {
+        let root = folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let p = AirportPictures(root: root)
+        let a = try await p.add(photo(400, 300, taken: "2027:03:19 11:40:00"), to: "SFO"), b = try await p.add(photo(300, 400), to: "SFO"), c = try await p.add(photo(100, 100, taken: "2027:03:20 09:00:00"), to: "NRT")
+        #expect(a.taken == "2027-03-19" && a.width == 400 && b.taken == nil && p.of("SFO") == [a, b])
+        #expect(FileManager.default.fileExists(atPath: p.file(a).path) && p.file(a).lastPathComponent == "SFO 2027-03-19.jpg")
+        p.putFirst(b.id)
+        #expect(p.of("SFO") == [b, a] && AirportPictures(root: root).all == p.all)
+        // Only those from the trip.
+        let trip = FlightLog(flights: [LoggedFlight(from: "SFO", to: "NRT", date: "2027-03-19"), LoggedFlight(from: "NRT", to: "SFO", date: "2027-04-04")]).trips()[0]
+        #expect(p.on(trip) == [a, c])
+        p.remove(a.id)
+        #expect(p.of("SFO") == [b] && !FileManager.default.fileExists(atPath: p.file(a).deletingLastPathComponent().path))
+    }
+
+    @Test func smallerAndWithoutWhereItWas() async throws {
+        let root = folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let p = AirportPictures(root: root), big = try await p.add(photo(5200, 2600), to: "SFO")
+        #expect(big.width == AirportPictures.longest && big.height == AirportPictures.longest / 2)
+        let s = try #require(CGImageSourceCreateWithURL(p.file(big) as CFURL, nil)), info = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any]
+        #expect(info?[kCGImagePropertyGPSDictionary] == nil)
+        await #expect(throws: AirportPictures.Unreadable.self) { try await p.add(Data("not a picture".utf8), to: "SFO") }
+        #expect(p.all == [big])
     }
 }
 

@@ -166,6 +166,84 @@ extension FlightLog {
     }
 }
 
+// MARK: - Keeping up with a calendar
+
+/// What an event said the last time it was read, to tell when it's been changed.
+public struct CalendarSaid: Codable, Hashable, Sendable {
+    public var calendar: String
+    public var says: String
+}
+
+/// What following the calendar did.
+public struct CalendarNews: Hashable, Sendable {
+    public var added: [LoggedFlight] = []
+    public var moved: [LoggedFlight] = []
+    public var removed: [LoggedFlight] = []
+
+    /// "Added 2 flights from your calendar", or nil if there's nothing to say.
+    public var title: String? {
+        func one(_ f: LoggedFlight) -> String { "\(f.from) to \(f.to)" }
+        let n = added.count + moved.count + removed.count
+        if n == 0 { return nil }
+        if n == added.count { return "Added \(n == 1 ? one(added[0]) : "\(n) flights") from your calendar" }
+        if n == 1 { return moved.first.map { "Updated \(one($0)) from your calendar" } ?? "Took out \(one(removed[0])), gone from your calendar" }
+        return "Updated \(n) flights from your calendar"
+    }
+}
+
+extension FlightLog {
+    /// Adds the flights a calendar has, and until they've left keeps the ones it's added the same as there: a new day or
+    /// time, or gone. What you've changed yourself stays unless the event changes too. Only sure ones: nobody's looking.
+    /// `calendars` are those that were read and had something in them, `from` and `to` the days that were looked at.
+    public mutating func follow(calendar events: [FoundFlight], calendars: Set<String>, from: String, to: String, now: Date = Date()) -> CalendarNews {
+        var news = CalendarNews()
+        let found = completed(events).filter { f in
+            f.doubt == nil && f.flight.ref != nil && airport(f.flight.from) != nil && airport(f.flight.to) != nil
+        }
+        let there = Set(events.compactMap(\.flight.ref))
+        func says(_ f: LoggedFlight) -> String { [f.from, f.to, f.date, f.depMin.map(hhmm) ?? "", f.arrDate ?? "", f.arrMin.map(hhmm) ?? "", f.number].joined(separator: " ") }
+
+        // Taken off the calendar, or cancelled.
+        for f in flights where f.source == .calendar && f.date >= from && f.date <= to && !flown(f, now: now) {
+            guard let r = f.ref, let was = said[r], !there.contains(r), calendars.contains(was.calendar) else { continue }
+            said[r] = nil
+            // Another event may have it too.
+            if let g = found.first(where: { g in sameFlight(g.flight, f) && !flights.contains { $0.ref == g.flight.ref } }), let i = flights.firstIndex(where: { $0.id == f.id }) {
+                flights[i].ref = g.flight.ref
+            } else {
+                news.removed.append(f)
+            }
+        }
+        if !news.removed.isEmpty { drop(Set(news.removed.map(\.id))) }
+
+        var fresh: [FoundFlight] = []
+        for g in found {
+            let ref = g.flight.ref!, new = says(g.flight)
+            guard let i = flights.firstIndex(where: { $0.ref == ref }) else { fresh.append(g); continue }
+            if let was = said[ref], was.says != new, !flown(flights[i], now: now) {
+                var f = flights[i]
+                (f.from, f.to, f.date, f.depMin, f.arrDate, f.arrMin) = (g.flight.from, g.flight.to, g.flight.date, g.flight.depMin, g.flight.arrDate, g.flight.arrMin)
+                if !g.flight.number.isEmpty { f.number = g.flight.number }
+                if flights[i] != f { flights[i] = f; news.moved.append(f) }
+            }
+            said[ref] = CalendarSaid(calendar: g.calendar ?? "", says: new)
+        }
+        let compared = compare(fresh)
+        // One the phone noticed first: now there's a number and times for it.
+        for g in compared {
+            guard case .adds(let id) = g.state, let i = flights.firstIndex(where: { $0.id == id }), flights[i].source == .phone else { continue }
+            add([g])
+            news.moved.append(flights[i])
+            if let r = g.flight.ref { said[r] = CalendarSaid(calendar: g.calendar ?? "", says: says(g.flight)) }
+        }
+        let new = compared.filter { $0.state == .new && $0.doubt == nil }
+        add(new)
+        for g in new { if let r = g.flight.ref { said[r] = CalendarSaid(calendar: g.calendar ?? "", says: says(g.flight)) } }
+        news.added = new.map(\.flight)
+        return news
+    }
+}
+
 // MARK: - Calendar files (.ics)
 
 /// The events in an .ics file, or in the invitation attached to an email.

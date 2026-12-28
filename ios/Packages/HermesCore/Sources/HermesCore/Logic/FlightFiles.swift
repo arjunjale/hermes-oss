@@ -269,7 +269,12 @@ private func fromJSON(_ v: JSONValue) -> FlightFile? {
     if v.object?["dismissed"] != nil, let data = try? JSONSerialization.data(withJSONObject: v.any), let log = try? JSONDecoder().decode(FlightLog.self, from: data), !log.flights.isEmpty {
         out.log = log
         out.kind = "Hermes"
-        out.found = log.flights.map { FoundFlight(flight: $0, origin: "Hermes") }
+        out.found = log.flights.map {
+            var f = FoundFlight(flight: $0, origin: "Hermes")
+            f.tripStart = log.tripStarts[$0.id]
+            f.tripName = log.tripNames[$0.id]
+            return f
+        }
         return out
     }
     guard let list = v.array ?? v.object?["flights"]?.array ?? v.object?["segments"]?.array else { return nil }

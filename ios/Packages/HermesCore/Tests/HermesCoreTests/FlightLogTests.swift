@@ -273,6 +273,194 @@ private func flight(_ from: String, _ to: String, _ date: String, _ dep: String?
     }
 }
 
+@Suite("flights as trips") struct FlightTripTests {
+    private func trips(_ f: [LoggedFlight], names: [String: String] = [:]) -> [FlightTrip] { FlightLog(flights: f).trips(names: names) }
+    private func say(_ t: [FlightTrip]) -> [String] { t.map { "\($0.title): \($0.path.joined(separator: " "))" } }
+
+    @Test func thereAndBack() {
+        let t = trips([
+            flight("SFO", "NRT", "2027-03-19", "11:40", "15:50"), flight("KIX", "SFO", "2027-04-04", "19:10", "12:15"),
+            flight("SFO", "LAX", "2025-01-10", "08:00", "09:25"), flight("LAX", "OAK", "2025-01-12", "20:00", "21:30"),
+            flight("SFO", "LAX", "2026-05-01"), flight("LAX", "SYD", "2026-05-01"), flight("SYD", "SFO", "2026-05-20"),
+        ])
+        // Oakland is home as much as San Francisco is.
+        #expect(say(t) == ["Los Angeles: SFO LAX OAK", "Sydney: SFO LAX SYD SFO", "Tokyo: SFO NRT KIX SFO"])
+        #expect(t[1].stops.map(\.code) == ["SFO", "LAX", "SYD"])
+        #expect(t[1].stops.map(\.part) == [.startAndEnd, .connection, .stay(nights: 19)])
+        // Osaka is where it left from, by train.
+        #expect(t[2].stops.map(\.part) == [.startAndEnd, .stay(nights: 15), .onward])
+        #expect(t[2].start == "2027-03-19" && t[2].end == "2027-04-04")
+    }
+
+    @Test func severalPlaces() {
+        #expect(say(trips([
+            flight("SFO", "LHR", "2024-06-01", "16:00", "10:30"), flight("LHR", "FCO", "2024-06-05", "09:00", "12:30"),
+            flight("FCO", "ATH", "2024-06-09", "09:00", "12:00"), flight("ATH", "SFO", "2024-06-14", "10:00", "14:00"),
+        ])) == ["London, Rome & Athens: SFO LHR FCO ATH SFO"])
+        #expect(say(trips([
+            flight("SFO", "DEL", "2024-06-01"), flight("DEL", "BOM", "2024-06-05"), flight("BOM", "GOI", "2024-06-09"), flight("GOI", "BLR", "2024-06-14"), flight("BLR", "SFO", "2024-06-20"),
+        ])) == ["India: SFO DEL BOM GOI BLR SFO"])
+    }
+
+    @Test func aMonthAwayIsStillOneTrip() {
+        // A base to come and go from isn't home, unless you stay.
+        #expect(say(trips([
+            flight("SFO", "DEL", "2024-06-01"), flight("DEL", "GOI", "2024-06-25"), flight("GOI", "DEL", "2024-06-29"), flight("DEL", "SFO", "2024-07-04"), flight("SFO", "LAX", "2024-10-04"), flight("LAX", "SFO", "2024-10-06"),
+        ])) == ["Delhi & Goa: SFO DEL GOI DEL SFO", "Los Angeles: SFO LAX SFO"])
+    }
+
+    @Test func aTermAbroadAndMoving() {
+        let t = say(trips([
+            flight("SFO", "SEA", "2023-05-01"), flight("SEA", "SFO", "2023-05-04"),
+            flight("SFO", "BCN", "2023-09-01"), flight("BCN", "FCO", "2023-09-22"), flight("FCO", "BCN", "2023-09-24"),
+            flight("BCN", "LIS", "2023-10-13"), flight("LIS", "BCN", "2023-10-15"), flight("BCN", "AMS", "2023-11-10"), flight("AMS", "BCN", "2023-11-12"),
+            flight("BCN", "SFO", "2023-12-20"), flight("SFO", "SEA", "2024-05-01"), flight("SEA", "SFO", "2024-05-04"),
+            // To New York for good.
+            flight("SFO", "JFK", "2024-08-01"), flight("EWR", "MIA", "2024-11-01"), flight("MIA", "LGA", "2024-11-04"), flight("JFK", "SFO", "2025-03-01"), flight("SFO", "JFK", "2025-03-08"),
+        ]))
+        #expect(t == ["Seattle: SFO SEA SFO", "Barcelona: SFO BCN", "Rome: BCN FCO BCN", "Lisbon: BCN LIS BCN", "Amsterdam: BCN AMS BCN", "Barcelona: BCN SFO", "Seattle: SFO SEA SFO",
+                      "New York: SFO JFK", "Miami: EWR MIA LGA", "San Francisco: JFK SFO JFK"])
+    }
+
+    @Test func whatsMissing() {
+        // The way back from London, and the way out to Denver, aren't in the log.
+        #expect(say(trips([
+            flight("SFO", "LAX", "2024-01-01"), flight("LAX", "SFO", "2024-01-04"), flight("SFO", "LHR", "2024-04-01"), flight("SFO", "BOS", "2024-07-01"), flight("BOS", "SFO", "2024-07-04"), flight("DEN", "SFO", "2024-10-01"),
+        ])) == ["Los Angeles: SFO LAX SFO", "London: SFO LHR", "Boston: SFO BOS SFO", "Denver: DEN SFO"])
+        #expect(say(trips([
+            flight("JFK", "SFO", "2024-01-01"), flight("SFO", "JFK", "2024-01-08"), flight("CUN", "BOS", "2024-05-29"), flight("LGA", "ORD", "2024-11-01"), flight("ORD", "LGA", "2024-11-04"),
+        ])) == ["San Francisco: JFK SFO JFK", "Cancún: CUN BOS", "Chicago: LGA ORD LGA"])
+        // Years without a flight say nothing about living in Iceland.
+        #expect(say(trips([
+            flight("SFO", "LAS", "2017-06-11"), flight("JFK", "KEF", "2017-09-02"), flight("SFO", "LHR", "2023-06-01"), flight("LHR", "SFO", "2023-06-15"),
+        ])) == ["Las Vegas: SFO LAS", "Reykjavík: JFK KEF", "London: SFO LHR SFO"])
+        #expect(trips([]).isEmpty)
+        #expect(say(trips([flight("SFO", "LAX", "2024-01-01")])) == ["Los Angeles: SFO LAX"])
+        #expect(say(trips([flight("SFO", "ZZZ", "2024-01-01"), flight("ZZZ", "SFO", "2024-01-05")])) == ["ZZZ: SFO ZZZ SFO"])
+    }
+
+    @Test func changingPlanesAtHome() {
+        // Two hours at home on the way isn't getting home.
+        #expect(say(trips([
+            flight("SFO", "LAS", "2024-01-01", "08:00", "09:30"), flight("LAS", "SFO", "2024-01-04", "08:00", "09:40"), flight("SFO", "SEA", "2024-01-04", "11:40", "13:50"), flight("SEA", "SFO", "2024-01-08", "08:00", "10:10"),
+        ])) == ["Las Vegas & Seattle: SFO LAS SFO SEA SFO"])
+    }
+
+    @Test func yourWordGoesFirst() {
+        var l = FlightLog(flights: [
+            flight("SFO", "LAX", "2024-01-01"), flight("LAX", "SFO", "2024-01-04"), flight("SFO", "BOS", "2024-01-06"), flight("BOS", "SFO", "2024-01-09"),
+        ])
+        #expect(l.trips().count == 2)
+        l.tripStarts[l.flights[2].id] = false
+        #expect(say(l.trips()) == ["Los Angeles & Boston: SFO LAX SFO BOS SFO"])
+        l.tripStarts[l.flights[1].id] = true
+        l.tripNames[l.flights[1].id] = "Birthday"
+        #expect(l.trips().map(\.title) == ["Los Angeles", "Birthday"])
+        // Taking out the flight it was said about doesn't lose it.
+        l.remove([l.flights[1].id])
+        #expect(l.trips().map(\.title) == ["Los Angeles", "Birthday"] && l.tripStarts.count == 1)
+        let back = try? JSONDecoder().decode(FlightLog.self, from: l.json())
+        #expect(back == l)
+    }
+
+    @Test func bookedInATrip() {
+        var f = [flight("SFO", "HND", "2027-03-19"), flight("KIX", "SFO", "2027-04-04"), flight("SFO", "LAX", "2027-04-04"), flight("LAX", "SFO", "2027-04-08")]
+        for i in f.indices { f[i].ref = "trip:\(i < 3 ? "t1" : "t2"):b\(i):0" }
+        let t = trips(f, names: ["t1": "Japan with friends"])
+        #expect(t.map(\.title) == ["Japan with friends", "Los Angeles"] && t.map(\.flights.count) == [3, 1] && t[0].booked == "t1")
+    }
+
+    @Test func oneSplitMakesOneMoreTrip() {
+        var log = FlightLog(flights: [
+            flight("SFO", "SEA", "2023-01-04"), flight("SEA", "SFO", "2023-01-08"),
+            flight("SFO", "ICN", "2024-10-04"), flight("ICN", "SIN", "2024-10-08"),
+            flight("SIN", "DPS", "2024-10-16"), flight("DPS", "SIN", "2024-10-20"), flight("SIN", "SFO", "2024-10-22"),
+        ])
+        #expect(log.trips().map(\.flights.count) == [2, 5])
+        // Back in Singapore, where the second one starts, it goes on home.
+        log.tripStarts[log.flights[4].id] = true
+        #expect(log.trips().map(\.flights.count) == [2, 2, 3])
+        // And joining the first two leaves the rest alone.
+        log.tripStarts[log.flights[2].id] = false
+        #expect(log.trips().map(\.flights.count) == [4, 3])
+    }
+
+    @Test func aBackupKeepsWhatYouSaid() throws {
+        var log = FlightLog(flights: [
+            flight("SFO", "DEN", "2026-08-14"), flight("DEN", "BOS", "2026-08-17"), flight("BOS", "SFO", "2026-08-21"),
+            flight("SFO", "SEA", "2026-10-02"), flight("SEA", "SFO", "2026-10-04"),
+        ])
+        log.tripStarts[log.flights[1].id] = true
+        log.tripNames[log.flights[1].id] = "Reunion"
+        var other = FlightLog()
+        other.add(other.compare(try readFlightFile(log.json()).found))
+        #expect(other.trips().map(\.title) == log.trips().map(\.title))
+        #expect(other.trips().map(\.title) == ["Denver", "Reunion", "Seattle"])
+    }
+}
+
+@Suite("following a calendar") struct FollowCalendarTests {
+    private func event(_ id: String, _ from: String, _ to: String, _ date: String, _ dep: String, _ arr: String, _ number: String) -> FoundFlight {
+        var f = flight(from, to, date, dep, arr, number)
+        f.source = .calendar
+        f.ref = "cal:\(id)"
+        var x = FoundFlight(flight: f, origin: "\(number) \(from)-\(to)")
+        x.calendar = "home"
+        return x
+    }
+    private func follow(_ l: inout FlightLog, _ e: [FoundFlight], calendars: Set<String> = ["home"]) -> CalendarNews {
+        l.follow(calendar: e, calendars: calendars, from: "2027-03-01", to: "2028-07-01", now: now)
+    }
+
+    @Test func addsOnceAndKeepsUp() {
+        var l = FlightLog()
+        let out = event("1", "SFO", "NRT", "2027-07-01", "11:00", "14:00", "UA 837"), back = event("2", "NRT", "SFO", "2027-07-12", "17:00", "10:00", "UA 838")
+        #expect(follow(&l, [out, back]).title == "Added 2 flights from your calendar")
+        #expect(follow(&l, [out, back]).title == nil && l.flights.count == 2)
+        // A week later, at another time: the same flight, moved, with what you've filled in.
+        l.flights[0].seat = "31A"
+        let was = l.flights.first { $0.from == "SFO" }!.id
+        let news = follow(&l, [event("1", "SFO", "NRT", "2027-07-08", "12:00", "15:00", "UA 837"), back])
+        #expect(news.title == "Updated SFO to NRT from your calendar" && l.flights.count == 2 && l.flights.contains { $0.id == was && $0.date == "2027-07-08" && $0.depMin == 720 })
+        #expect(l.flights.contains { $0.seat == "31A" })
+    }
+
+    @Test func yourChangesStay() {
+        var l = FlightLog()
+        let e = event("1", "SFO", "NRT", "2027-07-01", "11:00", "14:00", "UA 837")
+        _ = follow(&l, [e])
+        l.flights[0].date = "2027-07-20"
+        l.flights[0].depMin = 600
+        #expect(follow(&l, [e]).title == nil && l.flights.count == 1 && l.flights[0].date == "2027-07-20")
+        // Deleted stays deleted.
+        l.remove([l.flights[0].id])
+        #expect(follow(&l, [e]).title == nil && l.flights.isEmpty)
+    }
+
+    @Test func goneFromTheCalendar() {
+        var l = FlightLog()
+        let past = event("0", "SFO", "LAX", "2027-05-01", "08:00", "09:30", "UA 1"), next = event("1", "SFO", "NRT", "2027-07-01", "11:00", "14:00", "UA 837")
+        _ = follow(&l, [past, next])
+        // A calendar that's switched off or hasn't loaded says nothing about its flights.
+        #expect(follow(&l, [], calendars: []).title == nil && l.flights.count == 2)
+        // Another event for the same flight keeps it.
+        l.flights[1].seat = "31A"
+        l.flights[0].seat = "31A"
+        #expect(follow(&l, [past, event("9", "SFO", "NRT", "2027-07-01", "11:00", "14:00", "UA 837")]).title == nil && l.flights.count == 2 && l.flights.allSatisfy { $0.seat == "31A" })
+        // One you've flown stays, whatever happens to its event.
+        #expect(follow(&l, []).title == "Took out SFO to NRT, gone from your calendar" && l.flights.map(\.to) == ["LAX"])
+    }
+
+    @Test func onlySureOnes() {
+        var l = FlightLog(flights: [flight("SFO", "NRT", "2027-07-01", "11:00", "14:00", "UA 837")])
+        var doubt = event("1", "SFO", "LHR", "2027-08-01", "11:00", "14:00", "BA 286")
+        doubt.doubt = "London has more than one airport"
+        // One that's in the log from elsewhere isn't added again, or taken out.
+        #expect(follow(&l, [doubt, event("2", "SFO", "NRT", "2027-07-01", "11:00", "14:00", "UA 837")]).title == nil && l.flights.count == 1)
+        #expect(follow(&l, []).title == nil && l.flights.count == 1)
+    }
+}
+
 @Suite("searching flights") struct FlightSearchTests {
     let log: FlightLog = {
         var a = flight("EWR", "OSL", "2026-02-01", "19:00", "08:30", "SK 908"); a.cabin = .business; a.seat = "2A"

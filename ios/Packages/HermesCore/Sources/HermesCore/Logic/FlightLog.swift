@@ -31,6 +31,8 @@ public enum FlightReason: String, Codable, Sendable, CaseIterable {
 
 public enum FlightSource: String, Codable, Sendable {
     case manual, trip, calendar, email, file
+    /// Noticed from where the phone was.
+    case phone
 }
 
 public struct LoggedFlight: Codable, Hashable, Sendable, Identifiable {
@@ -120,6 +122,14 @@ public struct FlightLog: Codable, Hashable, Sendable {
     public var airports: [String: Airport] = [:]
     /// What you've deleted or turned down, by `ref`, so an import doesn't bring it back.
     public var dismissed: Set<String> = []
+    /// Where you've said a trip starts (true) or goes on (false), by flight. The rest is worked out.
+    public var tripStarts: [String: Bool] = [:]
+    /// Your own names for trips, by one of their flights.
+    public var tripNames: [String: String] = [:]
+    /// What the calendar last said about the flights it's followed for, by `ref`.
+    public var said: [String: CalendarSaid] = [:]
+    /// Flights the phone noticed that you haven't looked at yet, and whether it was sure.
+    public var noticed: [String: Bool] = [:]
 
     public init(flights: [LoggedFlight] = [], airports: [String: Airport] = [:], dismissed: Set<String> = []) {
         self.flights = flights; self.airports = airports; self.dismissed = dismissed
@@ -130,6 +140,10 @@ public struct FlightLog: Codable, Hashable, Sendable {
         flights = c.value(.flights, [])
         airports = c.value(.airports, [:])
         dismissed = c.value(.dismissed, [])
+        tripStarts = c.value(.tripStarts, [:])
+        tripNames = c.value(.tripNames, [:])
+        said = c.value(.said, [:])
+        noticed = c.value(.noticed, [:])
     }
 
     public func airport(_ code: String) -> Airport? { HermesCore.airport(code: code) ?? airports[code] }
@@ -168,6 +182,7 @@ public struct FlightLog: Codable, Hashable, Sendable {
     public func flown(_ f: LoggedFlight, now: Date = Date()) -> Bool {
         let ms = Int(now.timeIntervalSince1970 * 1000)
         if let left = departs(f) { return left <= ms }
+        if f.ref?.hasPrefix("phone:") == true { return true } // it was seen to land
         return f.date < msToZoned(ms, airport(f.from)?.tz ?? "UTC").date
     }
 
@@ -207,6 +222,13 @@ public struct FlightLog: Codable, Hashable, Sendable {
 /// time. A calendar in another time zone can put a flight on the day next to its own.
 public func sameFlight(_ a: LoggedFlight, _ b: LoggedFlight) -> Bool {
     guard let x = epochDay(a.date), let y = epochDay(b.date), abs(x - y) <= 1 else { return false }
+    if (a.source == .phone) != (b.source == .phone) {
+        // Going by where the phone was, it may be another of the city's airports, or past midnight by the time it left.
+        guard nearby(a.from, b.from), nearby(a.to, b.to) else { return false }
+        if x == y { return true }
+        let (known, late) = a.source == .phone ? (b, x > y) : (a, y > x)
+        return known.depMin.map { late ? $0 >= 18 * 60 : $0 < 6 * 60 } ?? false
+    }
     let numbered = !a.number.isEmpty && !b.number.isEmpty
     let sameWay = a.from == b.from && a.to == b.to
     if x == y {
@@ -223,6 +245,10 @@ public func sameFlight(_ a: LoggedFlight, _ b: LoggedFlight) -> Bool {
 /// One record out of two: what's there stays, and what's blank is filled in.
 public func filled(_ f: LoggedFlight, from g: LoggedFlight) -> LoggedFlight {
     var out = f
+    if f.source == .phone && g.source != .phone {
+        // A ticket or a calendar knows better.
+        (out.from, out.to, out.date, out.source, out.ref) = (g.from, g.to, g.date, g.source, g.ref ?? f.ref)
+    }
     if out.depMin == nil && out.date == g.date {
         out.depMin = g.depMin
         if out.arrMin == nil { out.arrMin = g.arrMin; out.arrDate = g.arrDate }
@@ -256,6 +282,11 @@ public struct FoundFlight: Identifiable, Sendable, Hashable {
     public var doubt: String?
     /// Where it was found: an event's or an email's title.
     public var origin: String
+    /// The calendar it's in.
+    public var calendar: String?
+    /// From the app's own backup: what you'd said about the trip that starts here.
+    var tripStart: Bool?
+    var tripName: String?
     public var id: String { flight.id }
 
     public init(flight: LoggedFlight, state: State = .new, doubt: String? = nil, origin: String = "") {
@@ -299,9 +330,13 @@ extension FlightLog {
     public mutating func add(_ found: [FoundFlight]) {
         for f in found {
             switch f.state {
-            case .new: flights.append(f.flight)
+            case .new:
+                flights.append(f.flight)
+                tripStarts[f.id] = f.tripStart
+                tripNames[f.id] = f.tripName
             case .adds(let id):
                 if let i = flights.firstIndex(where: { $0.id == id }) { flights[i] = filled(flights[i], from: f.flight) }
+                noticed[id] = nil
             case .known: break
             }
         }
@@ -309,7 +344,19 @@ extension FlightLog {
 
     /// Takes flights out, and remembers not to bring them back.
     public mutating func remove(_ ids: Set<String>) {
-        for f in flights where ids.contains(f.id) { if let r = f.ref { dismissed.insert(r) } }
+        for f in flights where ids.contains(f.id) { if let r = f.ref { dismissed.insert(r); said[r] = nil } }
+        drop(ids)
+    }
+
+    /// Takes flights out. What you've said about a trip stays with the flights it still has.
+    mutating func drop(_ ids: Set<String>) {
+        let trips = tripNames.isEmpty && tripStarts.isEmpty ? [] : trips()
+        for t in trips {
+            guard let first = t.flights.first(where: { !ids.contains($0.id) }) else { continue }
+            if let name = t.flights.compactMap({ tripNames[$0.id] }).first { tripNames[first.id] = name }
+            if first.id != t.id, let s = tripStarts[t.id] { tripStarts[first.id] = s }
+        }
+        for id in ids { tripNames[id] = nil; tripStarts[id] = nil; noticed[id] = nil }
         flights.removeAll { ids.contains($0.id) }
     }
 
@@ -332,6 +379,7 @@ extension FlightLog {
                         if flights[i] != g { flights[i] = g }
                     } else if let i = flights.firstIndex(where: { sameFlight($0, f) }) {
                         let g = filled(flights[i], from: f)
+                        if flights[i].source == .phone { noticed[flights[i].id] = nil }
                         if flights[i] != g { flights[i] = g }
                     } else {
                         flights.append(f)
@@ -340,7 +388,7 @@ extension FlightLog {
             }
         }
         let gone = Set(flights.filter { f in f.source == .trip && !seen.contains(f.ref ?? "") && !flown(f, now: now) }.map(\.id))
-        flights.removeAll { gone.contains($0.id) }
+        if !gone.isEmpty { drop(gone) }
     }
 }
 

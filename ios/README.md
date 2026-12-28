@@ -131,8 +131,10 @@ For server trips, people and roles, trip settings, share links, the PDF and the 
 The **Flights** tab keeps every flight you've been on, and shows them on a globe.
 
 - **The globe**: spin it with a finger, or leave it and it turns by itself. Routes you fly more are thicker and brighter, and flights still to come are dashed. Tap an airport or a route for its page. The globe button switches between the globe, a globe with names and a flat map, and **▶** plays your flights in order. While they play, drag the timeline to any moment, step a flight at a time, change the speed, or pick which years to play.
-- **Flights**: by year, with a search that takes places, airlines, planes, seats and dates, and things like `longest this year` or `via Oslo`.
-- **Airports**: every airport you've been to, how often and since when.
+- **Flights**: under the trip each was on, with a search that takes places, airlines, planes, seats and dates, and things like `longest this year` or `via Oslo`.
+  The square button beside the search lists them without the trips. Hold a flight to edit, share or delete it.
+- **Trips** make themselves: a trip runs from leaving home until you're back, and home is worked out from where you spend the days between flights, so it can change over the years. Flights from one Hermes trip stay together, and take its name. The list shows each with the flag of the country it was to, or two flags when there was more than one. A trip's page has its airports with the nights at each, its flights and its pictures. Hold a trip, or tap **…** on its page, to rename it, delete it with its flights, join it with the trip before or after, or start a new trip partway.
+- **Airports**: every airport you've been to, by trip, or by how often, how recently or name. An airport's page keeps your **pictures** of it. They go by the day they were taken, so they show on the right trip too. They stay on the phone, made smaller and without the place they were taken, and aren't in what Settings exports.
 - **Passport**: distance, time in the air, flights by year and weekday, longest and shortest, a stamp for each country, and your top airports, routes, airlines, planes and seats. Turn it over for the back. The menu at the top shows one year at a time. Each card can be shared as a picture.
 
 There's no live tracking, and no alerts about delays or cancellations.
@@ -141,17 +143,29 @@ There's no live tracking, and no alerts about delays or cancellations.
 
 Tap **+**. Except for one you type in yourself, you see what was found, and tick what to add, before anything goes in the log.
 
-- **My calendar**: finds flights in the calendars on the phone. It only reads. After that, new flights in your calendar are added when you open Hermes, with Undo. You can turn this off.
+- **My calendar**: finds flights in the calendars on the phone. It only reads. Once it's allowed to, Hermes looks again whenever you open it, or when the calendar changes while it's open: new flights are added, and one that's still ahead is moved or taken out when its event is. Each time there's Undo, and what you've changed by hand stays. **Add by themselves**, under **+**, turns this off.
 - **My email**: looks for what airlines and booking sites have sent. Emails are opened read-only and read on the phone, and only the flights are kept. Gmail can use **Sign in with Google**, which lets Hermes read mail and nothing else, once you've [set it up](#sign-in-with-google). iCloud, Yahoo, AOL, Fastmail and other IMAP mailboxes (and Gmail without that setup) use an app password. Either way the key is in the Keychain. Outlook doesn't let apps in this way, so for that save the emails as files.
 - **A file, or text you've copied**: exports from Flighty, TripIt, myFlightradar24 and other apps (CSV or JSON), calendar files (`.ics`), saved emails (`.eml`, `.mbox`), or a booking's text. There are also instructions to paste into your own Claude, which can write the file for you.
 - **Type one in**: where from, where to and the day is enough.
 - **Your trips**: flights booked in a trip appear by themselves, and count once they've left.
+- **Flights my phone notices**, under **Add by themselves**: when the phone goes from one airport to another, the flight is added, even if Hermes isn't open. It's off until you turn it on, and needs your location set to **Always**, with Precise Location on. A card at the top of the list says what was added, to keep, edit or remove. See [Noticing flights](#noticing-flights).
 
 Emails and events are read by plain rules, not AI. Anything the app isn't sure of is listed apart, under **Check these**.
 
 The log stays on the phone, in one file. **Settings → Flight log** exports it as a spreadsheet, or whole, to bring back later or to another phone.
 
 Distances are great circles between the airports. If a flight has no times, its length is worked out from the distance. The airport list (`AirportTable.swift`) was made by hand and checked against Apple Maps.
+
+### Noticing flights
+
+iOS tells Hermes when the phone has moved a fair way, going by cell towers and Wi-Fi, and starts it in the background for that if need be. There's no GPS running, and nothing to see. Hermes looks for one airport, then another at least 80 km away, sooner than you could have got there by road or rail. Drives, fast trains and dropping someone off don't count, and nor does an airport the plane passes over on the way down.
+
+- It knows the airports and the day, not the airline, the flight number or the times. If the flight is in your log already it isn't added again, and if a calendar, an email or a trip has it later, that fills it in.
+- If the phone wasn't seen at one of the airports (it was off until you got into town, say), it takes the nearest big one, and the card asks you to check.
+- It can miss some: a flight under 80 km, or a stop where the phone stayed off.
+- It keeps the last place and the last airport or two, in one file on the phone that isn't backed up. There's no history of where you've been, and nothing is sent anywhere. Turning it off deletes the file.
+
+The rules are in `FlightWatch.swift`, tested with made-up journeys. In the simulator, iOS ignores a jump that's faster than a plane, so give it time between two airports: `xcrun simctl location booted start --speed=30 37.894,-121.250 37.894,-121.225` moves about at one.
 
 ### Sign in with Google
 
@@ -180,6 +194,12 @@ They're trademarks of the airlines, used here only to show which airline a fligh
 its own license doesn't cover them, and an airline that asks for its logo to be taken out should have it taken out.
 Without a logo, an airline shows its two letters on its color, so deleting any of them (or the whole folder) is safe.
 
+### Flags
+
+`Assets.xcassets/Flags` has one per country code, drawn from [flag-icons](https://github.com/lipis/flag-icons) 7.10.0
+(MIT, [`Licenses/flag-icons.txt`](Licenses/flag-icons.txt)). They're pictures, 192 by 144, rather than its SVGs, because
+Apple's SVG drawing gets some of them wrong: the US flag has no stars. WebKit drew these.
+
 ## Signing in to a server (optional)
 
 In **Settings → Connect a server**, enter the server's address, the one you'd open in a browser. If the server is behind Cloudflare Access, the app shows
@@ -196,12 +216,12 @@ CSRF check without adding anything to `HERMES_ALLOW_ORIGINS`.
 ios/
   Hermes.xcodeproj           the app (iOS 27.1+, iPhone and iPad)
   Hermes/                    SwiftUI views
-    App/                     app state, Keychain
+    App/                     app state, Keychain, noticing flights (AirportWatch)
     SignIn/                  server address, Cloudflare Access sign-in
     Trips/                   trips list, new trip, settings
     Sharing/                 paste or import a trip, send a copy, share live, edit on a computer, trip and people
     Resources/               the sample trip, and TripFileGuide.md (the instructions for Claude)
-    Flights/                 the Flights tab: globe, lists, pages, passport, finding flights, pictures to share
+    Flights/                 the Flights tab: globe, lists, pages, passport, trips, airport pictures, finding flights, pictures to share
     Trip/                    the trip: layouts, calendar, list, today, plan, composer, travel, files
     Design/                  category colors and symbols, formatting, posture
   Packages/
@@ -209,12 +229,12 @@ ios/
                              money, settings, model, dayzones, journey, trips), with the web app's tests;
                              the trip file reader and writer (TripFile), the itinerary as text (TripText),
                              flights (Flights, Airports), reading confirmations (Confirmation),
-                             the flight log (FlightLog, FlightStats, FlightSearch) and what it's filled from
-                             (FlightEvents, FlightMail, FlightFiles)
+                             the flight log (FlightLog, FlightTrips, FlightStats, FlightSearch) and what it's filled from
+                             (FlightEvents, FlightMail, FlightFiles, FlightWatch)
     HermesSync/              API client, event stream, TripStore (edit, undo, offline queue, live updates),
                              trips on the phone (LocalTrips), server trips saved on the phone (TripCache),
                              moving a trip to a server (Publish), editing on a computer (Link, Web),
-                             the flight log's file (FlightBook), reading a mailbox (MailReader, GoogleMail)
+                             the flight log's file (FlightBook), airport pictures (AirportPictures), reading a mailbox (MailReader, GoogleMail)
   Scripts/build-web.sh       builds the web app into HermesSync, for editing on a computer
 ```
 

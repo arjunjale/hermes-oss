@@ -256,7 +256,13 @@ struct FlightForm: View {
         case .new: model.flights.change(made.count == 1 ? "Added \(made[0].from) to \(made[0].to)" : "Added \(made.count) flights") { $0.flights += made }
             // The globe flies to it.
             if made.count == 1 { ui.year = nil; ui.path = [.flight(made[0].id)] }
-        case .edit(let id): model.flights.change { l in if let i = l.flights.firstIndex(where: { $0.id == id }) { l.flights[i] = made[0] } }
+        case .edit(let id): model.flights.change { l in
+            guard let i = l.flights.firstIndex(where: { $0.id == id }) else { return }
+            l.flights[i] = made[0]
+            // One the phone noticed is yours now: nothing read later goes over it.
+            if made[0].source == .phone { l.flights[i].source = .manual }
+            l.noticed[id] = nil
+        }
         case .found(_, let done): done(made[0])
         }
         dismiss()
