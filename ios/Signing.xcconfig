@@ -1,0 +1,16 @@
+// Who signs the app. To run it on your own iPhone, put your team and a bundle identifier of
+// your own in Signing.local.xcconfig, next to this file; git ignores it.
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   PRODUCT_BUNDLE_IDENTIFIER = app.hermes.trips.ABCDE12345
+
+DEVELOPMENT_TEAM =
+PRODUCT_BUNDLE_IDENTIFIER = app.hermes.trips
+
+// For "Sign in with Google" under Flights: a client ID of your own, also kept in Signing.local.xcconfig.
+// README.md says how to get one. Without it, Gmail works with an app password.
+//
+//   GOOGLE_CLIENT_ID = 1234567890-abcdefg.apps.googleusercontent.com
+GOOGLE_CLIENT_ID =
+
+#include? "Signing.local.xcconfig"

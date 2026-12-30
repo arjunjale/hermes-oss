@@ -1,0 +1,2394 @@
+{
+  "site": [
+    {
+      "key": "siteName",
+      "section": "General",
+      "label": "Site name",
+      "help": "Shown in the header and the browser tab.",
+      "type": "text",
+      "default": "Hermes"
+    },
+    {
+      "key": "demoTrip",
+      "section": "General",
+      "label": "Demo trip",
+      "help": "The address name of a trip (e.g. japan-spring-break-2027) that's your Demo button instead of a card in the trip list. Only the owner sees it.",
+      "type": "text",
+      "default": ""
+    },
+    {
+      "key": "announcement",
+      "section": "General",
+      "label": "Announcement",
+      "help": "A banner everyone sees at the top. Leave empty for none.",
+      "type": "longtext",
+      "default": ""
+    },
+    {
+      "key": "announcementTone",
+      "section": "General",
+      "label": "Announcement style",
+      "type": "enum",
+      "default": "info",
+      "options": [
+        {
+          "value": "info",
+          "label": "Info"
+        },
+        {
+          "value": "warning",
+          "label": "Warning"
+        },
+        {
+          "value": "celebrate",
+          "label": "Celebrate"
+        }
+      ]
+    },
+    {
+      "key": "pauseEditing",
+      "section": "General",
+      "label": "Pause all editing",
+      "help": "Everyone but you becomes read-only on every trip (for maintenance or a freeze).",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "whoCanCreateTrips",
+      "section": "Access",
+      "label": "Who can create trips",
+      "type": "enum",
+      "default": "owner",
+      "options": [
+        {
+          "value": "owner",
+          "label": "Only me"
+        },
+        {
+          "value": "admins",
+          "label": "Anyone who is a trip admin somewhere"
+        },
+        {
+          "value": "everyone",
+          "label": "Everyone who can sign in"
+        }
+      ]
+    },
+    {
+      "key": "tripAdminsCanInvite",
+      "section": "Access",
+      "label": "Trip admins can give people access",
+      "help": "Off: only you add people, from here.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "tripAdminsGrantUpTo",
+      "section": "Access",
+      "label": "Highest role a trip admin can give",
+      "type": "enum",
+      "default": "admin",
+      "options": [
+        {
+          "value": "admin",
+          "label": "Trip admin"
+        },
+        {
+          "value": "member",
+          "label": "Member"
+        },
+        {
+          "value": "viewer_download",
+          "label": "Viewer (download)"
+        },
+        {
+          "value": "viewer_attachments",
+          "label": "Viewer (attachments)"
+        },
+        {
+          "value": "viewer",
+          "label": "Viewer"
+        }
+      ]
+    },
+    {
+      "key": "maxPeoplePerTrip",
+      "section": "Access",
+      "label": "People per trip",
+      "help": "Sign-ins per trip, counting everyone.",
+      "type": "int",
+      "default": 30,
+      "min": 2,
+      "max": 200
+    },
+    {
+      "key": "revokeWhenRemoved",
+      "section": "Access",
+      "label": "Sign people out when removed from their last trip",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "defaultTimeZone",
+      "section": "Access",
+      "label": "Time zone for new trips",
+      "help": "Empty: the creator's own.",
+      "type": "zone",
+      "default": ""
+    },
+    {
+      "key": "maxUploadMB",
+      "section": "Files",
+      "label": "Largest attachment",
+      "type": "int",
+      "default": 25,
+      "min": 1,
+      "max": 100,
+      "unit": "MB"
+    },
+    {
+      "key": "tripStorageGB",
+      "section": "Files",
+      "label": "Storage per trip",
+      "type": "int",
+      "default": 2,
+      "min": 1,
+      "max": 50,
+      "unit": "GB"
+    },
+    {
+      "key": "allowedFiles",
+      "section": "Files",
+      "label": "Allowed files",
+      "type": "enum",
+      "default": "any",
+      "options": [
+        {
+          "value": "any",
+          "label": "Anything"
+        },
+        {
+          "value": "documents",
+          "label": "Images, PDFs and documents"
+        },
+        {
+          "value": "imagesPdf",
+          "label": "Images and PDFs"
+        },
+        {
+          "value": "images",
+          "label": "Images only"
+        }
+      ]
+    },
+    {
+      "key": "googleTravelTimes",
+      "section": "Travel times",
+      "label": "Google travel times",
+      "help": "Fill in travel between plans automatically.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "googleCallsPerPass",
+      "section": "Travel times",
+      "label": "Google requests per pass",
+      "help": "Caps cost when a big trip changes at once.",
+      "type": "int",
+      "default": 40,
+      "min": 5,
+      "max": 200
+    },
+    {
+      "key": "routeCacheDays",
+      "section": "Travel times",
+      "label": "Remember routes for",
+      "type": "int",
+      "default": 30,
+      "min": 1,
+      "max": 180,
+      "unit": "days"
+    },
+    {
+      "key": "askAI",
+      "section": "AI",
+      "label": "AI help",
+      "help": "Travel time estimates and reading pasted confirmations.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "askAIPerDay",
+      "section": "AI",
+      "label": "AI requests per person per day",
+      "type": "int",
+      "default": 20,
+      "max": 200
+    },
+    {
+      "key": "aiModel",
+      "section": "AI",
+      "label": "Gemini model",
+      "help": "Only used when no local model is set (HERMES_LLM_URL).",
+      "type": "enum",
+      "default": "gemini-3.5-flash-lite",
+      "options": [
+        {
+          "value": "gemini-3.5-flash-lite",
+          "label": "Gemini 3.5 Flash-Lite (cheapest)"
+        },
+        {
+          "value": "gemini-3.8-flash",
+          "label": "Gemini 3.8 Flash (better)"
+        }
+      ]
+    },
+    {
+      "key": "hourlyKept",
+      "section": "Backups",
+      "label": "Hourly backups kept",
+      "type": "int",
+      "default": 48,
+      "min": 6,
+      "max": 168
+    },
+    {
+      "key": "dailyKept",
+      "section": "Backups",
+      "label": "Daily backups kept",
+      "type": "int",
+      "default": 30,
+      "min": 7,
+      "max": 365
+    },
+    {
+      "key": "newTrip.weekStart",
+      "section": "New trip defaults · Calendar",
+      "label": "Weeks start on",
+      "type": "enum",
+      "default": "sun",
+      "options": [
+        {
+          "value": "sun",
+          "label": "Sunday"
+        },
+        {
+          "value": "mon",
+          "label": "Monday"
+        }
+      ]
+    },
+    {
+      "key": "newTrip.dayStart",
+      "section": "New trip defaults · Calendar",
+      "label": "Board starts at",
+      "help": "Earliest hour shown on the board.",
+      "type": "int",
+      "default": 6,
+      "max": 12,
+      "unit": ":00"
+    },
+    {
+      "key": "newTrip.dayEnd",
+      "section": "New trip defaults · Calendar",
+      "label": "Board ends at",
+      "help": "Latest hour shown on the board.",
+      "type": "int",
+      "default": 24,
+      "min": 14,
+      "max": 24,
+      "unit": ":00"
+    },
+    {
+      "key": "newTrip.defaultView",
+      "section": "New trip defaults · Calendar",
+      "label": "Opens in",
+      "help": "The view people see first (they can pick their own in Preferences).",
+      "type": "enum",
+      "default": "week",
+      "options": [
+        {
+          "value": "day",
+          "label": "Day"
+        },
+        {
+          "value": "3day",
+          "label": "3 days"
+        },
+        {
+          "value": "week",
+          "label": "Week"
+        },
+        {
+          "value": "month",
+          "label": "Month"
+        },
+        {
+          "value": "overview",
+          "label": "Overview"
+        }
+      ]
+    },
+    {
+      "key": "newTrip.currency",
+      "section": "New trip defaults · Calendar",
+      "label": "Currency",
+      "help": "Default for new costs.",
+      "type": "enum",
+      "default": "USD",
+      "options": [
+        {
+          "value": "USD",
+          "label": "USD · US Dollar"
+        },
+        {
+          "value": "EUR",
+          "label": "EUR · Euro"
+        },
+        {
+          "value": "GBP",
+          "label": "GBP · British Pound"
+        },
+        {
+          "value": "JPY",
+          "label": "JPY · Japanese Yen"
+        },
+        {
+          "value": "CNY",
+          "label": "CNY · Chinese Yuan"
+        },
+        {
+          "value": "KRW",
+          "label": "KRW · South Korean Won"
+        },
+        {
+          "value": "CAD",
+          "label": "CAD · Canadian Dollar"
+        },
+        {
+          "value": "AUD",
+          "label": "AUD · Australian Dollar"
+        },
+        {
+          "value": "MXN",
+          "label": "MXN · Mexican Peso"
+        },
+        {
+          "value": "INR",
+          "label": "INR · Indian Rupee"
+        },
+        {
+          "value": "THB",
+          "label": "THB · Thai Baht"
+        },
+        {
+          "value": "SGD",
+          "label": "SGD · Singapore Dollar"
+        },
+        {
+          "value": "HKD",
+          "label": "HKD · Hong Kong Dollar"
+        },
+        {
+          "value": "CHF",
+          "label": "CHF · Swiss Franc"
+        },
+        {
+          "value": "AED",
+          "label": "AED · United Arab Emirates Dirham"
+        },
+        {
+          "value": "NZD",
+          "label": "NZD · New Zealand Dollar"
+        },
+        {
+          "value": "VND",
+          "label": "VND · Vietnamese Dong"
+        },
+        {
+          "value": "IDR",
+          "label": "IDR · Indonesian Rupiah"
+        },
+        {
+          "value": "TRY",
+          "label": "TRY · Turkish Lira"
+        },
+        {
+          "value": "BRL",
+          "label": "BRL · Brazilian Real"
+        },
+        {
+          "value": "AFN",
+          "label": "AFN · Afghan Afghani"
+        },
+        {
+          "value": "ALL",
+          "label": "ALL · Albanian Lek"
+        },
+        {
+          "value": "AMD",
+          "label": "AMD · Armenian Dram"
+        },
+        {
+          "value": "ANG",
+          "label": "ANG · Netherlands Antillean Guilder"
+        },
+        {
+          "value": "AOA",
+          "label": "AOA · Angolan Kwanza"
+        },
+        {
+          "value": "ARS",
+          "label": "ARS · Argentine Peso"
+        },
+        {
+          "value": "AWG",
+          "label": "AWG · Aruban Florin"
+        },
+        {
+          "value": "AZN",
+          "label": "AZN · Azerbaijani Manat"
+        },
+        {
+          "value": "BAM",
+          "label": "BAM · Bosnia-Herzegovina Convertible Mark"
+        },
+        {
+          "value": "BBD",
+          "label": "BBD · Barbadian Dollar"
+        },
+        {
+          "value": "BDT",
+          "label": "BDT · Bangladeshi Taka"
+        },
+        {
+          "value": "BGN",
+          "label": "BGN · Bulgarian Lev"
+        },
+        {
+          "value": "BHD",
+          "label": "BHD · Bahraini Dinar"
+        },
+        {
+          "value": "BIF",
+          "label": "BIF · Burundian Franc"
+        },
+        {
+          "value": "BMD",
+          "label": "BMD · Bermudan Dollar"
+        },
+        {
+          "value": "BND",
+          "label": "BND · Brunei Dollar"
+        },
+        {
+          "value": "BOB",
+          "label": "BOB · Bolivian Boliviano"
+        },
+        {
+          "value": "BSD",
+          "label": "BSD · Bahamian Dollar"
+        },
+        {
+          "value": "BTN",
+          "label": "BTN · Bhutanese Ngultrum"
+        },
+        {
+          "value": "BWP",
+          "label": "BWP · Botswanan Pula"
+        },
+        {
+          "value": "BYN",
+          "label": "BYN · Belarusian Ruble"
+        },
+        {
+          "value": "BZD",
+          "label": "BZD · Belize Dollar"
+        },
+        {
+          "value": "CDF",
+          "label": "CDF · Congolese Franc"
+        },
+        {
+          "value": "CLP",
+          "label": "CLP · Chilean Peso"
+        },
+        {
+          "value": "COP",
+          "label": "COP · Colombian Peso"
+        },
+        {
+          "value": "CRC",
+          "label": "CRC · Costa Rican Colón"
+        },
+        {
+          "value": "CUC",
+          "label": "CUC · Cuban Convertible Peso"
+        },
+        {
+          "value": "CUP",
+          "label": "CUP · Cuban Peso"
+        },
+        {
+          "value": "CVE",
+          "label": "CVE · Cape Verdean Escudo"
+        },
+        {
+          "value": "CZK",
+          "label": "CZK · Czech Koruna"
+        },
+        {
+          "value": "DJF",
+          "label": "DJF · Djiboutian Franc"
+        },
+        {
+          "value": "DKK",
+          "label": "DKK · Danish Krone"
+        },
+        {
+          "value": "DOP",
+          "label": "DOP · Dominican Peso"
+        },
+        {
+          "value": "DZD",
+          "label": "DZD · Algerian Dinar"
+        },
+        {
+          "value": "EGP",
+          "label": "EGP · Egyptian Pound"
+        },
+        {
+          "value": "ERN",
+          "label": "ERN · Eritrean Nakfa"
+        },
+        {
+          "value": "ETB",
+          "label": "ETB · Ethiopian Birr"
+        },
+        {
+          "value": "FJD",
+          "label": "FJD · Fijian Dollar"
+        },
+        {
+          "value": "FKP",
+          "label": "FKP · Falkland Islands Pound"
+        },
+        {
+          "value": "GEL",
+          "label": "GEL · Georgian Lari"
+        },
+        {
+          "value": "GHS",
+          "label": "GHS · Ghanaian Cedi"
+        },
+        {
+          "value": "GIP",
+          "label": "GIP · Gibraltar Pound"
+        },
+        {
+          "value": "GMD",
+          "label": "GMD · Gambian Dalasi"
+        },
+        {
+          "value": "GNF",
+          "label": "GNF · Guinean Franc"
+        },
+        {
+          "value": "GTQ",
+          "label": "GTQ · Guatemalan Quetzal"
+        },
+        {
+          "value": "GYD",
+          "label": "GYD · Guyanaese Dollar"
+        },
+        {
+          "value": "HNL",
+          "label": "HNL · Honduran Lempira"
+        },
+        {
+          "value": "HRK",
+          "label": "HRK · Croatian Kuna"
+        },
+        {
+          "value": "HTG",
+          "label": "HTG · Haitian Gourde"
+        },
+        {
+          "value": "HUF",
+          "label": "HUF · Hungarian Forint"
+        },
+        {
+          "value": "ILS",
+          "label": "ILS · Israeli New Shekel"
+        },
+        {
+          "value": "IQD",
+          "label": "IQD · Iraqi Dinar"
+        },
+        {
+          "value": "IRR",
+          "label": "IRR · Iranian Rial"
+        },
+        {
+          "value": "ISK",
+          "label": "ISK · Icelandic Króna"
+        },
+        {
+          "value": "JMD",
+          "label": "JMD · Jamaican Dollar"
+        },
+        {
+          "value": "JOD",
+          "label": "JOD · Jordanian Dinar"
+        },
+        {
+          "value": "KES",
+          "label": "KES · Kenyan Shilling"
+        },
+        {
+          "value": "KGS",
+          "label": "KGS · Kyrgyz Som"
+        },
+        {
+          "value": "KHR",
+          "label": "KHR · Cambodian Riel"
+        },
+        {
+          "value": "KMF",
+          "label": "KMF · Comorian Franc"
+        },
+        {
+          "value": "KPW",
+          "label": "KPW · North Korean Won"
+        },
+        {
+          "value": "KWD",
+          "label": "KWD · Kuwaiti Dinar"
+        },
+        {
+          "value": "KYD",
+          "label": "KYD · Cayman Islands Dollar"
+        },
+        {
+          "value": "KZT",
+          "label": "KZT · Kazakhstani Tenge"
+        },
+        {
+          "value": "LAK",
+          "label": "LAK · Laotian Kip"
+        },
+        {
+          "value": "LBP",
+          "label": "LBP · Lebanese Pound"
+        },
+        {
+          "value": "LKR",
+          "label": "LKR · Sri Lankan Rupee"
+        },
+        {
+          "value": "LRD",
+          "label": "LRD · Liberian Dollar"
+        },
+        {
+          "value": "LSL",
+          "label": "LSL · Lesotho Loti"
+        },
+        {
+          "value": "LYD",
+          "label": "LYD · Libyan Dinar"
+        },
+        {
+          "value": "MAD",
+          "label": "MAD · Moroccan Dirham"
+        },
+        {
+          "value": "MDL",
+          "label": "MDL · Moldovan Leu"
+        },
+        {
+          "value": "MGA",
+          "label": "MGA · Malagasy Ariary"
+        },
+        {
+          "value": "MKD",
+          "label": "MKD · Macedonian Denar"
+        },
+        {
+          "value": "MMK",
+          "label": "MMK · Myanmar Kyat"
+        },
+        {
+          "value": "MNT",
+          "label": "MNT · Mongolian Tugrik"
+        },
+        {
+          "value": "MOP",
+          "label": "MOP · Macanese Pataca"
+        },
+        {
+          "value": "MRU",
+          "label": "MRU · Mauritanian Ouguiya"
+        },
+        {
+          "value": "MUR",
+          "label": "MUR · Mauritian Rupee"
+        },
+        {
+          "value": "MVR",
+          "label": "MVR · Maldivian Rufiyaa"
+        },
+        {
+          "value": "MWK",
+          "label": "MWK · Malawian Kwacha"
+        },
+        {
+          "value": "MYR",
+          "label": "MYR · Malaysian Ringgit"
+        },
+        {
+          "value": "MZN",
+          "label": "MZN · Mozambican Metical"
+        },
+        {
+          "value": "NAD",
+          "label": "NAD · Namibian Dollar"
+        },
+        {
+          "value": "NGN",
+          "label": "NGN · Nigerian Naira"
+        },
+        {
+          "value": "NIO",
+          "label": "NIO · Nicaraguan Córdoba"
+        },
+        {
+          "value": "NOK",
+          "label": "NOK · Norwegian Krone"
+        },
+        {
+          "value": "NPR",
+          "label": "NPR · Nepalese Rupee"
+        },
+        {
+          "value": "OMR",
+          "label": "OMR · Omani Rial"
+        },
+        {
+          "value": "PAB",
+          "label": "PAB · Panamanian Balboa"
+        },
+        {
+          "value": "PEN",
+          "label": "PEN · Peruvian Sol"
+        },
+        {
+          "value": "PGK",
+          "label": "PGK · Papua New Guinean Kina"
+        },
+        {
+          "value": "PHP",
+          "label": "PHP · Philippine Peso"
+        },
+        {
+          "value": "PKR",
+          "label": "PKR · Pakistani Rupee"
+        },
+        {
+          "value": "PLN",
+          "label": "PLN · Polish Zloty"
+        },
+        {
+          "value": "PYG",
+          "label": "PYG · Paraguayan Guarani"
+        },
+        {
+          "value": "QAR",
+          "label": "QAR · Qatari Riyal"
+        },
+        {
+          "value": "RON",
+          "label": "RON · Romanian Leu"
+        },
+        {
+          "value": "RSD",
+          "label": "RSD · Serbian Dinar"
+        },
+        {
+          "value": "RUB",
+          "label": "RUB · Russian Ruble"
+        },
+        {
+          "value": "RWF",
+          "label": "RWF · Rwandan Franc"
+        },
+        {
+          "value": "SAR",
+          "label": "SAR · Saudi Riyal"
+        },
+        {
+          "value": "SBD",
+          "label": "SBD · Solomon Islands Dollar"
+        },
+        {
+          "value": "SCR",
+          "label": "SCR · Seychellois Rupee"
+        },
+        {
+          "value": "SDG",
+          "label": "SDG · Sudanese Pound"
+        },
+        {
+          "value": "SEK",
+          "label": "SEK · Swedish Krona"
+        },
+        {
+          "value": "SHP",
+          "label": "SHP · St. Helena Pound"
+        },
+        {
+          "value": "SLE",
+          "label": "SLE · Sierra Leonean Leone"
+        },
+        {
+          "value": "SOS",
+          "label": "SOS · Somali Shilling"
+        },
+        {
+          "value": "SRD",
+          "label": "SRD · Surinamese Dollar"
+        },
+        {
+          "value": "SSP",
+          "label": "SSP · South Sudanese Pound"
+        },
+        {
+          "value": "STN",
+          "label": "STN · São Tomé \u0026 Príncipe Dobra"
+        },
+        {
+          "value": "SVC",
+          "label": "SVC · Salvadoran Colón"
+        },
+        {
+          "value": "SYP",
+          "label": "SYP · Syrian Pound"
+        },
+        {
+          "value": "SZL",
+          "label": "SZL · Swazi Lilangeni"
+        },
+        {
+          "value": "TJS",
+          "label": "TJS · Tajikistani Somoni"
+        },
+        {
+          "value": "TMT",
+          "label": "TMT · Turkmenistani Manat"
+        },
+        {
+          "value": "TND",
+          "label": "TND · Tunisian Dinar"
+        },
+        {
+          "value": "TOP",
+          "label": "TOP · Tongan Paʻanga"
+        },
+        {
+          "value": "TTD",
+          "label": "TTD · Trinidad \u0026 Tobago Dollar"
+        },
+        {
+          "value": "TWD",
+          "label": "TWD · New Taiwan Dollar"
+        },
+        {
+          "value": "TZS",
+          "label": "TZS · Tanzanian Shilling"
+        },
+        {
+          "value": "UAH",
+          "label": "UAH · Ukrainian Hryvnia"
+        },
+        {
+          "value": "UGX",
+          "label": "UGX · Ugandan Shilling"
+        },
+        {
+          "value": "UYU",
+          "label": "UYU · Uruguayan Peso"
+        },
+        {
+          "value": "UZS",
+          "label": "UZS · Uzbekistani Som"
+        },
+        {
+          "value": "VES",
+          "label": "VES · Venezuelan Bolívar"
+        },
+        {
+          "value": "VUV",
+          "label": "VUV · Vanuatu Vatu"
+        },
+        {
+          "value": "WST",
+          "label": "WST · Samoan Tala"
+        },
+        {
+          "value": "XAF",
+          "label": "XAF · Central African CFA Franc"
+        },
+        {
+          "value": "XCD",
+          "label": "XCD · East Caribbean Dollar"
+        },
+        {
+          "value": "XOF",
+          "label": "XOF · West African CFA Franc"
+        },
+        {
+          "value": "XPF",
+          "label": "XPF · CFP Franc"
+        },
+        {
+          "value": "YER",
+          "label": "YER · Yemeni Rial"
+        },
+        {
+          "value": "ZAR",
+          "label": "ZAR · South African Rand"
+        },
+        {
+          "value": "ZMW",
+          "label": "ZMW · Zambian Kwacha"
+        },
+        {
+          "value": "ZWG",
+          "label": "ZWG · Zimbabwean Gold"
+        }
+      ]
+    },
+    {
+      "key": "newTrip.lateCheckIn",
+      "section": "New trip defaults · Connections",
+      "label": "Latest hotel check-in",
+      "help": "Arriving after a check-in opens is fine until this time.",
+      "type": "enum",
+      "default": 1440,
+      "options": [
+        {
+          "value": 1260,
+          "label": "21:00"
+        },
+        {
+          "value": 1320,
+          "label": "22:00"
+        },
+        {
+          "value": 1380,
+          "label": "23:00"
+        },
+        {
+          "value": 1440,
+          "label": "Midnight"
+        },
+        {
+          "value": 1560,
+          "label": "02:00"
+        },
+        {
+          "value": 1680,
+          "label": "04:00"
+        }
+      ]
+    },
+    {
+      "key": "newTrip.travelBuffer",
+      "section": "New trip defaults · Connections",
+      "label": "Buffer on top of travel",
+      "help": "Extra minutes on every journey between plans.",
+      "type": "int",
+      "default": 10,
+      "max": 60,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "newTrip.travelBufferPct",
+      "section": "New trip defaults · Connections",
+      "label": "Or a share of long journeys",
+      "help": "Whichever is larger: the minutes above or this share of the travel time.",
+      "type": "enum",
+      "default": 15,
+      "options": [
+        {
+          "value": 0,
+          "label": "None"
+        },
+        {
+          "value": 10,
+          "label": "10%"
+        },
+        {
+          "value": 15,
+          "label": "15%"
+        },
+        {
+          "value": 20,
+          "label": "20%"
+        },
+        {
+          "value": 25,
+          "label": "25%"
+        },
+        {
+          "value": 33,
+          "label": "A third"
+        }
+      ]
+    },
+    {
+      "key": "newTrip.flightBefore",
+      "section": "New trip defaults · Connections",
+      "label": "At the airport before a flight",
+      "type": "int",
+      "default": 120,
+      "max": 240,
+      "step": 15,
+      "unit": "min"
+    },
+    {
+      "key": "newTrip.flightAfter",
+      "section": "New trip defaults · Connections",
+      "label": "Clearing the airport after landing",
+      "help": "Counted from touchdown.",
+      "type": "int",
+      "default": 60,
+      "max": 180,
+      "step": 15,
+      "unit": "min"
+    },
+    {
+      "key": "newTrip.trainBefore",
+      "section": "New trip defaults · Connections",
+      "label": "At the station before a train",
+      "type": "int",
+      "default": 15,
+      "max": 60,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "newTrip.trainAfter",
+      "section": "New trip defaults · Connections",
+      "label": "After a train",
+      "type": "int",
+      "default": 10,
+      "max": 60,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "newTrip.restaurantBefore",
+      "section": "New trip defaults · Connections",
+      "label": "Early for a restaurant booking",
+      "type": "int",
+      "default": 10,
+      "max": 60,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "newTrip.ticketBefore",
+      "section": "New trip defaults · Connections",
+      "label": "Early for a ticketed entry",
+      "type": "int",
+      "default": 15,
+      "max": 60,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "newTrip.carBefore",
+      "section": "New trip defaults · Connections",
+      "label": "Picking up a hire car",
+      "type": "int",
+      "default": 15,
+      "max": 90,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "newTrip.carAfter",
+      "section": "New trip defaults · Connections",
+      "label": "Returning a hire car",
+      "type": "int",
+      "default": 15,
+      "max": 90,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "newTrip.showLateNotes",
+      "section": "New trip defaults · Connections",
+      "label": "Note late check-ins",
+      "help": "Show \"checks in ~19:00\" when someone reaches a hotel after check-in opens.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "newTrip.travelMode",
+      "section": "New trip defaults · Travel times",
+      "label": "Getting around",
+      "help": "How Google times longer trips between plans.",
+      "type": "enum",
+      "default": "transit",
+      "options": [
+        {
+          "value": "transit",
+          "label": "Public transport"
+        },
+        {
+          "value": "drive",
+          "label": "Driving"
+        },
+        {
+          "value": "walk",
+          "label": "Walking"
+        }
+      ]
+    },
+    {
+      "key": "newTrip.walkUnderKm",
+      "section": "New trip defaults · Travel times",
+      "label": "Walk anything under",
+      "type": "enum",
+      "default": 2,
+      "options": [
+        {
+          "value": 0,
+          "label": "Never walk"
+        },
+        {
+          "value": 1,
+          "label": "1 km"
+        },
+        {
+          "value": 2,
+          "label": "2 km"
+        },
+        {
+          "value": 3,
+          "label": "3 km"
+        },
+        {
+          "value": 5,
+          "label": "5 km"
+        }
+      ]
+    },
+    {
+      "key": "newTrip.askAI",
+      "section": "New trip defaults · Travel times",
+      "label": "AI travel times and confirmations",
+      "help": "Members can ask the AI where Google has no data (trains in Japan, ferries) and paste confirmations.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "newTrip.locked",
+      "section": "New trip defaults · Permissions",
+      "label": "Lock the trip",
+      "help": "Only trip admins can change anything. Good once everything is booked.",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "newTrip.membersCanDeleteOthers",
+      "section": "New trip defaults · Permissions",
+      "label": "Members can delete other people's plans",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "newTrip.membersCanEditBookings",
+      "section": "New trip defaults · Permissions",
+      "label": "Members can add and edit bookings",
+      "help": "Codes stay private to the travelers either way.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "newTrip.viewersCanVote",
+      "section": "New trip defaults · Permissions",
+      "label": "Viewers can vote on ideas",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "newTrip.viewersSeeCosts",
+      "section": "New trip defaults · Permissions",
+      "label": "Viewers see costs",
+      "type": "bool",
+      "default": true
+    }
+  ],
+  "trip": [
+    {
+      "key": "weekStart",
+      "section": "Calendar",
+      "label": "Weeks start on",
+      "type": "enum",
+      "default": "sun",
+      "options": [
+        {
+          "value": "sun",
+          "label": "Sunday"
+        },
+        {
+          "value": "mon",
+          "label": "Monday"
+        }
+      ]
+    },
+    {
+      "key": "dayStart",
+      "section": "Calendar",
+      "label": "Board starts at",
+      "help": "Earliest hour shown on the board.",
+      "type": "int",
+      "default": 6,
+      "max": 12,
+      "unit": ":00"
+    },
+    {
+      "key": "dayEnd",
+      "section": "Calendar",
+      "label": "Board ends at",
+      "help": "Latest hour shown on the board.",
+      "type": "int",
+      "default": 24,
+      "min": 14,
+      "max": 24,
+      "unit": ":00"
+    },
+    {
+      "key": "defaultView",
+      "section": "Calendar",
+      "label": "Opens in",
+      "help": "The view people see first (they can pick their own in Preferences).",
+      "type": "enum",
+      "default": "week",
+      "options": [
+        {
+          "value": "day",
+          "label": "Day"
+        },
+        {
+          "value": "3day",
+          "label": "3 days"
+        },
+        {
+          "value": "week",
+          "label": "Week"
+        },
+        {
+          "value": "month",
+          "label": "Month"
+        },
+        {
+          "value": "overview",
+          "label": "Overview"
+        }
+      ]
+    },
+    {
+      "key": "currency",
+      "section": "Calendar",
+      "label": "Currency",
+      "help": "Default for new costs.",
+      "type": "enum",
+      "default": "USD",
+      "options": [
+        {
+          "value": "USD",
+          "label": "USD · US Dollar"
+        },
+        {
+          "value": "EUR",
+          "label": "EUR · Euro"
+        },
+        {
+          "value": "GBP",
+          "label": "GBP · British Pound"
+        },
+        {
+          "value": "JPY",
+          "label": "JPY · Japanese Yen"
+        },
+        {
+          "value": "CNY",
+          "label": "CNY · Chinese Yuan"
+        },
+        {
+          "value": "KRW",
+          "label": "KRW · South Korean Won"
+        },
+        {
+          "value": "CAD",
+          "label": "CAD · Canadian Dollar"
+        },
+        {
+          "value": "AUD",
+          "label": "AUD · Australian Dollar"
+        },
+        {
+          "value": "MXN",
+          "label": "MXN · Mexican Peso"
+        },
+        {
+          "value": "INR",
+          "label": "INR · Indian Rupee"
+        },
+        {
+          "value": "THB",
+          "label": "THB · Thai Baht"
+        },
+        {
+          "value": "SGD",
+          "label": "SGD · Singapore Dollar"
+        },
+        {
+          "value": "HKD",
+          "label": "HKD · Hong Kong Dollar"
+        },
+        {
+          "value": "CHF",
+          "label": "CHF · Swiss Franc"
+        },
+        {
+          "value": "AED",
+          "label": "AED · United Arab Emirates Dirham"
+        },
+        {
+          "value": "NZD",
+          "label": "NZD · New Zealand Dollar"
+        },
+        {
+          "value": "VND",
+          "label": "VND · Vietnamese Dong"
+        },
+        {
+          "value": "IDR",
+          "label": "IDR · Indonesian Rupiah"
+        },
+        {
+          "value": "TRY",
+          "label": "TRY · Turkish Lira"
+        },
+        {
+          "value": "BRL",
+          "label": "BRL · Brazilian Real"
+        },
+        {
+          "value": "AFN",
+          "label": "AFN · Afghan Afghani"
+        },
+        {
+          "value": "ALL",
+          "label": "ALL · Albanian Lek"
+        },
+        {
+          "value": "AMD",
+          "label": "AMD · Armenian Dram"
+        },
+        {
+          "value": "ANG",
+          "label": "ANG · Netherlands Antillean Guilder"
+        },
+        {
+          "value": "AOA",
+          "label": "AOA · Angolan Kwanza"
+        },
+        {
+          "value": "ARS",
+          "label": "ARS · Argentine Peso"
+        },
+        {
+          "value": "AWG",
+          "label": "AWG · Aruban Florin"
+        },
+        {
+          "value": "AZN",
+          "label": "AZN · Azerbaijani Manat"
+        },
+        {
+          "value": "BAM",
+          "label": "BAM · Bosnia-Herzegovina Convertible Mark"
+        },
+        {
+          "value": "BBD",
+          "label": "BBD · Barbadian Dollar"
+        },
+        {
+          "value": "BDT",
+          "label": "BDT · Bangladeshi Taka"
+        },
+        {
+          "value": "BGN",
+          "label": "BGN · Bulgarian Lev"
+        },
+        {
+          "value": "BHD",
+          "label": "BHD · Bahraini Dinar"
+        },
+        {
+          "value": "BIF",
+          "label": "BIF · Burundian Franc"
+        },
+        {
+          "value": "BMD",
+          "label": "BMD · Bermudan Dollar"
+        },
+        {
+          "value": "BND",
+          "label": "BND · Brunei Dollar"
+        },
+        {
+          "value": "BOB",
+          "label": "BOB · Bolivian Boliviano"
+        },
+        {
+          "value": "BSD",
+          "label": "BSD · Bahamian Dollar"
+        },
+        {
+          "value": "BTN",
+          "label": "BTN · Bhutanese Ngultrum"
+        },
+        {
+          "value": "BWP",
+          "label": "BWP · Botswanan Pula"
+        },
+        {
+          "value": "BYN",
+          "label": "BYN · Belarusian Ruble"
+        },
+        {
+          "value": "BZD",
+          "label": "BZD · Belize Dollar"
+        },
+        {
+          "value": "CDF",
+          "label": "CDF · Congolese Franc"
+        },
+        {
+          "value": "CLP",
+          "label": "CLP · Chilean Peso"
+        },
+        {
+          "value": "COP",
+          "label": "COP · Colombian Peso"
+        },
+        {
+          "value": "CRC",
+          "label": "CRC · Costa Rican Colón"
+        },
+        {
+          "value": "CUC",
+          "label": "CUC · Cuban Convertible Peso"
+        },
+        {
+          "value": "CUP",
+          "label": "CUP · Cuban Peso"
+        },
+        {
+          "value": "CVE",
+          "label": "CVE · Cape Verdean Escudo"
+        },
+        {
+          "value": "CZK",
+          "label": "CZK · Czech Koruna"
+        },
+        {
+          "value": "DJF",
+          "label": "DJF · Djiboutian Franc"
+        },
+        {
+          "value": "DKK",
+          "label": "DKK · Danish Krone"
+        },
+        {
+          "value": "DOP",
+          "label": "DOP · Dominican Peso"
+        },
+        {
+          "value": "DZD",
+          "label": "DZD · Algerian Dinar"
+        },
+        {
+          "value": "EGP",
+          "label": "EGP · Egyptian Pound"
+        },
+        {
+          "value": "ERN",
+          "label": "ERN · Eritrean Nakfa"
+        },
+        {
+          "value": "ETB",
+          "label": "ETB · Ethiopian Birr"
+        },
+        {
+          "value": "FJD",
+          "label": "FJD · Fijian Dollar"
+        },
+        {
+          "value": "FKP",
+          "label": "FKP · Falkland Islands Pound"
+        },
+        {
+          "value": "GEL",
+          "label": "GEL · Georgian Lari"
+        },
+        {
+          "value": "GHS",
+          "label": "GHS · Ghanaian Cedi"
+        },
+        {
+          "value": "GIP",
+          "label": "GIP · Gibraltar Pound"
+        },
+        {
+          "value": "GMD",
+          "label": "GMD · Gambian Dalasi"
+        },
+        {
+          "value": "GNF",
+          "label": "GNF · Guinean Franc"
+        },
+        {
+          "value": "GTQ",
+          "label": "GTQ · Guatemalan Quetzal"
+        },
+        {
+          "value": "GYD",
+          "label": "GYD · Guyanaese Dollar"
+        },
+        {
+          "value": "HNL",
+          "label": "HNL · Honduran Lempira"
+        },
+        {
+          "value": "HRK",
+          "label": "HRK · Croatian Kuna"
+        },
+        {
+          "value": "HTG",
+          "label": "HTG · Haitian Gourde"
+        },
+        {
+          "value": "HUF",
+          "label": "HUF · Hungarian Forint"
+        },
+        {
+          "value": "ILS",
+          "label": "ILS · Israeli New Shekel"
+        },
+        {
+          "value": "IQD",
+          "label": "IQD · Iraqi Dinar"
+        },
+        {
+          "value": "IRR",
+          "label": "IRR · Iranian Rial"
+        },
+        {
+          "value": "ISK",
+          "label": "ISK · Icelandic Króna"
+        },
+        {
+          "value": "JMD",
+          "label": "JMD · Jamaican Dollar"
+        },
+        {
+          "value": "JOD",
+          "label": "JOD · Jordanian Dinar"
+        },
+        {
+          "value": "KES",
+          "label": "KES · Kenyan Shilling"
+        },
+        {
+          "value": "KGS",
+          "label": "KGS · Kyrgyz Som"
+        },
+        {
+          "value": "KHR",
+          "label": "KHR · Cambodian Riel"
+        },
+        {
+          "value": "KMF",
+          "label": "KMF · Comorian Franc"
+        },
+        {
+          "value": "KPW",
+          "label": "KPW · North Korean Won"
+        },
+        {
+          "value": "KWD",
+          "label": "KWD · Kuwaiti Dinar"
+        },
+        {
+          "value": "KYD",
+          "label": "KYD · Cayman Islands Dollar"
+        },
+        {
+          "value": "KZT",
+          "label": "KZT · Kazakhstani Tenge"
+        },
+        {
+          "value": "LAK",
+          "label": "LAK · Laotian Kip"
+        },
+        {
+          "value": "LBP",
+          "label": "LBP · Lebanese Pound"
+        },
+        {
+          "value": "LKR",
+          "label": "LKR · Sri Lankan Rupee"
+        },
+        {
+          "value": "LRD",
+          "label": "LRD · Liberian Dollar"
+        },
+        {
+          "value": "LSL",
+          "label": "LSL · Lesotho Loti"
+        },
+        {
+          "value": "LYD",
+          "label": "LYD · Libyan Dinar"
+        },
+        {
+          "value": "MAD",
+          "label": "MAD · Moroccan Dirham"
+        },
+        {
+          "value": "MDL",
+          "label": "MDL · Moldovan Leu"
+        },
+        {
+          "value": "MGA",
+          "label": "MGA · Malagasy Ariary"
+        },
+        {
+          "value": "MKD",
+          "label": "MKD · Macedonian Denar"
+        },
+        {
+          "value": "MMK",
+          "label": "MMK · Myanmar Kyat"
+        },
+        {
+          "value": "MNT",
+          "label": "MNT · Mongolian Tugrik"
+        },
+        {
+          "value": "MOP",
+          "label": "MOP · Macanese Pataca"
+        },
+        {
+          "value": "MRU",
+          "label": "MRU · Mauritanian Ouguiya"
+        },
+        {
+          "value": "MUR",
+          "label": "MUR · Mauritian Rupee"
+        },
+        {
+          "value": "MVR",
+          "label": "MVR · Maldivian Rufiyaa"
+        },
+        {
+          "value": "MWK",
+          "label": "MWK · Malawian Kwacha"
+        },
+        {
+          "value": "MYR",
+          "label": "MYR · Malaysian Ringgit"
+        },
+        {
+          "value": "MZN",
+          "label": "MZN · Mozambican Metical"
+        },
+        {
+          "value": "NAD",
+          "label": "NAD · Namibian Dollar"
+        },
+        {
+          "value": "NGN",
+          "label": "NGN · Nigerian Naira"
+        },
+        {
+          "value": "NIO",
+          "label": "NIO · Nicaraguan Córdoba"
+        },
+        {
+          "value": "NOK",
+          "label": "NOK · Norwegian Krone"
+        },
+        {
+          "value": "NPR",
+          "label": "NPR · Nepalese Rupee"
+        },
+        {
+          "value": "OMR",
+          "label": "OMR · Omani Rial"
+        },
+        {
+          "value": "PAB",
+          "label": "PAB · Panamanian Balboa"
+        },
+        {
+          "value": "PEN",
+          "label": "PEN · Peruvian Sol"
+        },
+        {
+          "value": "PGK",
+          "label": "PGK · Papua New Guinean Kina"
+        },
+        {
+          "value": "PHP",
+          "label": "PHP · Philippine Peso"
+        },
+        {
+          "value": "PKR",
+          "label": "PKR · Pakistani Rupee"
+        },
+        {
+          "value": "PLN",
+          "label": "PLN · Polish Zloty"
+        },
+        {
+          "value": "PYG",
+          "label": "PYG · Paraguayan Guarani"
+        },
+        {
+          "value": "QAR",
+          "label": "QAR · Qatari Riyal"
+        },
+        {
+          "value": "RON",
+          "label": "RON · Romanian Leu"
+        },
+        {
+          "value": "RSD",
+          "label": "RSD · Serbian Dinar"
+        },
+        {
+          "value": "RUB",
+          "label": "RUB · Russian Ruble"
+        },
+        {
+          "value": "RWF",
+          "label": "RWF · Rwandan Franc"
+        },
+        {
+          "value": "SAR",
+          "label": "SAR · Saudi Riyal"
+        },
+        {
+          "value": "SBD",
+          "label": "SBD · Solomon Islands Dollar"
+        },
+        {
+          "value": "SCR",
+          "label": "SCR · Seychellois Rupee"
+        },
+        {
+          "value": "SDG",
+          "label": "SDG · Sudanese Pound"
+        },
+        {
+          "value": "SEK",
+          "label": "SEK · Swedish Krona"
+        },
+        {
+          "value": "SHP",
+          "label": "SHP · St. Helena Pound"
+        },
+        {
+          "value": "SLE",
+          "label": "SLE · Sierra Leonean Leone"
+        },
+        {
+          "value": "SOS",
+          "label": "SOS · Somali Shilling"
+        },
+        {
+          "value": "SRD",
+          "label": "SRD · Surinamese Dollar"
+        },
+        {
+          "value": "SSP",
+          "label": "SSP · South Sudanese Pound"
+        },
+        {
+          "value": "STN",
+          "label": "STN · São Tomé \u0026 Príncipe Dobra"
+        },
+        {
+          "value": "SVC",
+          "label": "SVC · Salvadoran Colón"
+        },
+        {
+          "value": "SYP",
+          "label": "SYP · Syrian Pound"
+        },
+        {
+          "value": "SZL",
+          "label": "SZL · Swazi Lilangeni"
+        },
+        {
+          "value": "TJS",
+          "label": "TJS · Tajikistani Somoni"
+        },
+        {
+          "value": "TMT",
+          "label": "TMT · Turkmenistani Manat"
+        },
+        {
+          "value": "TND",
+          "label": "TND · Tunisian Dinar"
+        },
+        {
+          "value": "TOP",
+          "label": "TOP · Tongan Paʻanga"
+        },
+        {
+          "value": "TTD",
+          "label": "TTD · Trinidad \u0026 Tobago Dollar"
+        },
+        {
+          "value": "TWD",
+          "label": "TWD · New Taiwan Dollar"
+        },
+        {
+          "value": "TZS",
+          "label": "TZS · Tanzanian Shilling"
+        },
+        {
+          "value": "UAH",
+          "label": "UAH · Ukrainian Hryvnia"
+        },
+        {
+          "value": "UGX",
+          "label": "UGX · Ugandan Shilling"
+        },
+        {
+          "value": "UYU",
+          "label": "UYU · Uruguayan Peso"
+        },
+        {
+          "value": "UZS",
+          "label": "UZS · Uzbekistani Som"
+        },
+        {
+          "value": "VES",
+          "label": "VES · Venezuelan Bolívar"
+        },
+        {
+          "value": "VUV",
+          "label": "VUV · Vanuatu Vatu"
+        },
+        {
+          "value": "WST",
+          "label": "WST · Samoan Tala"
+        },
+        {
+          "value": "XAF",
+          "label": "XAF · Central African CFA Franc"
+        },
+        {
+          "value": "XCD",
+          "label": "XCD · East Caribbean Dollar"
+        },
+        {
+          "value": "XOF",
+          "label": "XOF · West African CFA Franc"
+        },
+        {
+          "value": "XPF",
+          "label": "XPF · CFP Franc"
+        },
+        {
+          "value": "YER",
+          "label": "YER · Yemeni Rial"
+        },
+        {
+          "value": "ZAR",
+          "label": "ZAR · South African Rand"
+        },
+        {
+          "value": "ZMW",
+          "label": "ZMW · Zambian Kwacha"
+        },
+        {
+          "value": "ZWG",
+          "label": "ZWG · Zimbabwean Gold"
+        }
+      ]
+    },
+    {
+      "key": "lateCheckIn",
+      "section": "Connections",
+      "label": "Latest hotel check-in",
+      "help": "Arriving after a check-in opens is fine until this time.",
+      "type": "enum",
+      "default": 1440,
+      "options": [
+        {
+          "value": 1260,
+          "label": "21:00"
+        },
+        {
+          "value": 1320,
+          "label": "22:00"
+        },
+        {
+          "value": 1380,
+          "label": "23:00"
+        },
+        {
+          "value": 1440,
+          "label": "Midnight"
+        },
+        {
+          "value": 1560,
+          "label": "02:00"
+        },
+        {
+          "value": 1680,
+          "label": "04:00"
+        }
+      ]
+    },
+    {
+      "key": "travelBuffer",
+      "section": "Connections",
+      "label": "Buffer on top of travel",
+      "help": "Extra minutes on every journey between plans.",
+      "type": "int",
+      "default": 10,
+      "max": 60,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "travelBufferPct",
+      "section": "Connections",
+      "label": "Or a share of long journeys",
+      "help": "Whichever is larger: the minutes above or this share of the travel time.",
+      "type": "enum",
+      "default": 15,
+      "options": [
+        {
+          "value": 0,
+          "label": "None"
+        },
+        {
+          "value": 10,
+          "label": "10%"
+        },
+        {
+          "value": 15,
+          "label": "15%"
+        },
+        {
+          "value": 20,
+          "label": "20%"
+        },
+        {
+          "value": 25,
+          "label": "25%"
+        },
+        {
+          "value": 33,
+          "label": "A third"
+        }
+      ]
+    },
+    {
+      "key": "flightBefore",
+      "section": "Connections",
+      "label": "At the airport before a flight",
+      "type": "int",
+      "default": 120,
+      "max": 240,
+      "step": 15,
+      "unit": "min"
+    },
+    {
+      "key": "flightAfter",
+      "section": "Connections",
+      "label": "Clearing the airport after landing",
+      "help": "Counted from touchdown.",
+      "type": "int",
+      "default": 60,
+      "max": 180,
+      "step": 15,
+      "unit": "min"
+    },
+    {
+      "key": "trainBefore",
+      "section": "Connections",
+      "label": "At the station before a train",
+      "type": "int",
+      "default": 15,
+      "max": 60,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "trainAfter",
+      "section": "Connections",
+      "label": "After a train",
+      "type": "int",
+      "default": 10,
+      "max": 60,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "restaurantBefore",
+      "section": "Connections",
+      "label": "Early for a restaurant booking",
+      "type": "int",
+      "default": 10,
+      "max": 60,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "ticketBefore",
+      "section": "Connections",
+      "label": "Early for a ticketed entry",
+      "type": "int",
+      "default": 15,
+      "max": 60,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "carBefore",
+      "section": "Connections",
+      "label": "Picking up a hire car",
+      "type": "int",
+      "default": 15,
+      "max": 90,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "carAfter",
+      "section": "Connections",
+      "label": "Returning a hire car",
+      "type": "int",
+      "default": 15,
+      "max": 90,
+      "step": 5,
+      "unit": "min"
+    },
+    {
+      "key": "showLateNotes",
+      "section": "Connections",
+      "label": "Note late check-ins",
+      "help": "Show \"checks in ~19:00\" when someone reaches a hotel after check-in opens.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "travelMode",
+      "section": "Travel times",
+      "label": "Getting around",
+      "help": "How Google times longer trips between plans.",
+      "type": "enum",
+      "default": "transit",
+      "options": [
+        {
+          "value": "transit",
+          "label": "Public transport"
+        },
+        {
+          "value": "drive",
+          "label": "Driving"
+        },
+        {
+          "value": "walk",
+          "label": "Walking"
+        }
+      ]
+    },
+    {
+      "key": "walkUnderKm",
+      "section": "Travel times",
+      "label": "Walk anything under",
+      "type": "enum",
+      "default": 2,
+      "options": [
+        {
+          "value": 0,
+          "label": "Never walk"
+        },
+        {
+          "value": 1,
+          "label": "1 km"
+        },
+        {
+          "value": 2,
+          "label": "2 km"
+        },
+        {
+          "value": 3,
+          "label": "3 km"
+        },
+        {
+          "value": 5,
+          "label": "5 km"
+        }
+      ]
+    },
+    {
+      "key": "askAI",
+      "section": "Travel times",
+      "label": "AI travel times and confirmations",
+      "help": "Members can ask the AI where Google has no data (trains in Japan, ferries) and paste confirmations.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "locked",
+      "section": "Permissions",
+      "label": "Lock the trip",
+      "help": "Only trip admins can change anything. Good once everything is booked.",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "membersCanDeleteOthers",
+      "section": "Permissions",
+      "label": "Members can delete other people's plans",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "membersCanEditBookings",
+      "section": "Permissions",
+      "label": "Members can add and edit bookings",
+      "help": "Codes stay private to the travelers either way.",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "viewersCanVote",
+      "section": "Permissions",
+      "label": "Viewers can vote on ideas",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "viewersSeeCosts",
+      "section": "Permissions",
+      "label": "Viewers see costs",
+      "type": "bool",
+      "default": true
+    }
+  ],
+  "user": [
+    {
+      "key": "theme",
+      "section": "Appearance",
+      "label": "Theme",
+      "type": "enum",
+      "default": "system",
+      "options": [
+        {
+          "value": "system",
+          "label": "Match my device"
+        },
+        {
+          "value": "light",
+          "label": "Light"
+        },
+        {
+          "value": "dark",
+          "label": "Dark"
+        }
+      ]
+    },
+    {
+      "key": "density",
+      "section": "Appearance",
+      "label": "Board size",
+      "help": "How tall an hour is on the board.",
+      "type": "enum",
+      "default": "comfortable",
+      "options": [
+        {
+          "value": "compact",
+          "label": "Compact"
+        },
+        {
+          "value": "comfortable",
+          "label": "Comfortable"
+        },
+        {
+          "value": "roomy",
+          "label": "Roomy"
+        }
+      ]
+    },
+    {
+      "key": "reduceMotion",
+      "section": "Appearance",
+      "label": "Reduce motion",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "homeLayout",
+      "section": "Appearance",
+      "label": "Trip list",
+      "type": "enum",
+      "default": "cards",
+      "options": [
+        {
+          "value": "cards",
+          "label": "Big cards"
+        },
+        {
+          "value": "compact",
+          "label": "Compact grid"
+        }
+      ]
+    },
+    {
+      "key": "timeFormat",
+      "section": "Time",
+      "label": "Clock",
+      "type": "enum",
+      "default": "12h",
+      "options": [
+        {
+          "value": "24h",
+          "label": "24-hour (18:30)"
+        },
+        {
+          "value": "12h",
+          "label": "12-hour (6:30 pm)"
+        }
+      ]
+    },
+    {
+      "key": "weekStart",
+      "section": "Time",
+      "label": "Weeks start on",
+      "type": "enum",
+      "default": "trip",
+      "options": [
+        {
+          "value": "trip",
+          "label": "Trip setting"
+        },
+        {
+          "value": "sun",
+          "label": "Sunday"
+        },
+        {
+          "value": "mon",
+          "label": "Monday"
+        }
+      ]
+    },
+    {
+      "key": "defaultView",
+      "section": "Board",
+      "label": "Open trips in",
+      "type": "enum",
+      "default": "trip",
+      "options": [
+        {
+          "value": "trip",
+          "label": "Trip setting"
+        },
+        {
+          "value": "day",
+          "label": "Day"
+        },
+        {
+          "value": "3day",
+          "label": "3 days"
+        },
+        {
+          "value": "week",
+          "label": "Week"
+        },
+        {
+          "value": "month",
+          "label": "Month"
+        },
+        {
+          "value": "overview",
+          "label": "Overview"
+        }
+      ]
+    },
+    {
+      "key": "sidebarOpen",
+      "section": "Board",
+      "label": "Show the side panel",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "sidebarWidth",
+      "section": "Board",
+      "label": "Side panel width",
+      "help": "Also saved when you drag its edge.",
+      "type": "int",
+      "default": 18,
+      "min": 14,
+      "max": 32,
+      "unit": "rem"
+    },
+    {
+      "key": "unplannedOpen",
+      "section": "Side panel",
+      "label": "Unplanned starts open",
+      "help": "Otherwise it starts collapsed; click its title to open it.",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "tightOpen",
+      "section": "Side panel",
+      "label": "Tight connections starts open",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "showTravelTimes",
+      "section": "Board",
+      "label": "Show travel times between plans",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "showLateNotes",
+      "section": "Board",
+      "label": "Show late check-in notes",
+      "type": "bool",
+      "default": true
+    }
+  ]
+}
